@@ -2,6 +2,7 @@
 
 Projet de M2 CHPS. On mesure avec PowerJoular (compteurs RAPL) l'énergie de trois
 noyaux denses en O(n³) : produit de matrices, Gauss avec pivot partiel et Cholesky.
+Trois variantes du produit (naïve ijk, ikj, par blocs) sont aussi comparées.
 Ils sont appliqués à des blocs n×n (n = 64, 128, 256, 512) de données climatiques
 SDRBench (CESM-ATM), bruts ou compressés avec perte par zfp ou SZ3.
 
@@ -12,9 +13,9 @@ Le rapport complet est dans [`report/main.pdf`](report/main.pdf).
 | Dossier | Contenu |
 |---|---|
 | `src/`, `include/` | noyaux C11, lecteur SDRBench, interface zfp/SZ3 (`codec.c`), programme de mesure `gcbench` |
-| `tests/` | tests unitaires (376 vérifications) |
+| `tests/` | tests unitaires (418 vérifications) |
 | `scripts/` | campagne de mesure (`run_experiments.sh`), qualité (`run_quality.sh`), analyse et figures (Python) |
-| `config/` | configurations de la campagne complète et du pilote |
+| `config/` | configurations de la campagne complète, du pilote et de la campagne des variantes du produit (`matmul_optim.conf`) |
 | `results/measurements/` | campagnes : traces brutes de PowerJoular, `runs.csv`, résumés énergétiques |
 | `results/csv/` | métriques de qualité (taux de compression, erreurs) |
 | `report/` | rapport LaTeX, figures et tableaux générés |
@@ -44,11 +45,14 @@ make && make test
 # 4. Mesures (sur secteur ; sudo demandé pour RAPL)
 scripts/run_quality.sh
 scripts/run_experiments.sh -c config/campaign.conf
+scripts/run_experiments.sh -c config/matmul_optim.conf   # variantes du produit
 
 # 5. Analyse, figures, rapport
 python3 scripts/analyze_energy.py results/measurements/campaign_<date>
 python3 scripts/make_quality_tables.py
 python3 scripts/make_plots.py results/measurements/campaign_<date>
+python3 scripts/analyze_energy.py results/measurements/campaign_<date_optim>
+python3 scripts/make_plots_optim.py results/measurements/campaign_<date_optim>
 cd report && latexmk -pdf main.tex
 ```
 
@@ -61,3 +65,6 @@ cd report && latexmk -pdf main.tex
   compresse 5 fois plus, mais zfp donne un résultat environ 5 fois plus précis.
 - La compression n'est rentable énergétiquement que par les octets qu'elle évite de
   stocker ou de transférer : il faut que ce coût dépasse 34 à 198 nJ par octet économisé.
+- Optimiser le noyau pèse plus que la compression : l'ordre de boucles ikj divise
+  l'énergie du produit par 3,2 à n = 512 (3,2 nJ/flop au lieu de 10). Le découpage en
+  blocs (T = 64) ne gagne que 1,8 : les matrices tiennent encore dans le cache L3.

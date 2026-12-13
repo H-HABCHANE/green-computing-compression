@@ -23,14 +23,19 @@ de la sortie et d'une entrée), jamais un résultat silencieusement faux.
 \section{Validation de la multiplication}
 \label{sec:valid-mult}
 
-La multiplication est validée par 52 tests unitaires (\texttt{tests/test\_matrix.c})
+La multiplication est validée par 94 tests unitaires (\texttt{tests/test\_matrix.c})
 portant sur des cas dont le résultat exact est connu : produit $2\times3$ par
 $3\times2$ calculé à la main, $IB = BI = B$, produit de matrices de uns
 ($C = n\,\mathbf{1}$), et produits de matrices rectangulaires à coefficients
 entiers aléatoires dans $[-8,8]$. Dans ce dernier cas, toutes les sommes
 partielles sont des entiers inférieurs à $2^{53}$, donc calculées exactement :
 la triple boucle $(i,j,k)$ doit coïncider bit à bit avec une implémentation
-indépendante d'ordre $(i,k,j)$, ce qui est vérifié. Sur des données réelles,
+indépendante d'ordre $(i,k,j)$, ce qui est vérifié. Les deux variantes
+optimisées de la bibliothèque (\texttt{matmul\_ikj} et
+\texttt{matmul\_tiled}, section~\ref{sec:optim}) sont soumises au même test
+pour sept formes de matrices, dont des tailles non multiples de la tuile
+($65 \times 63$ par $63 \times 66$, par exemple), et doivent écraser une sortie
+préremplie. Sur des données réelles,
 l'écart entre les deux ordres reste sous la borne~\eqref{eq:matmul-err}.
 Les tests passent également sous AddressSanitizer et UndefinedBehaviorSanitizer
 (aucun accès hors bornes, aucune fuite, aucun comportement indéfini).

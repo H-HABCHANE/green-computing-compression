@@ -65,7 +65,10 @@ soit $8p$ octets. Pour $p \ge 64$, chaque accès à $B$ touche une ligne de cach
 différente : dès que $B$ ne tient plus dans le cache, l'algorithme devient limité
 par la mémoire. Cette propriété est volontairement conservée : c'est elle qui
 rend plausible un effet de la compression, dont l'intérêt annoncé est de
-réduire les volumes de données transférés.
+réduire les volumes de données transférés. Deux variantes qui corrigent cet
+accès (ordre $ikj$ et découpage en blocs) ont été ajoutées ensuite pour
+mesurer le gain d'une optimisation du noyau ; elles sont décrites et comparées
+à la section~\ref{sec:optim}.
 
 \subsection{Stabilité numérique}
 

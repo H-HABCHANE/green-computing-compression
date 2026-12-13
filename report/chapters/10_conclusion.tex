@@ -7,7 +7,8 @@ noyaux d'algèbre linéaire dense (produit, Gauss avec pivot partiel, Cholesky)
 appliqués à des blocs de données climatiques de SDRBench, bruts ou compressés par
 zfp et SZ3. La campagne complète compte 872 mesures de \SI{30}{\second}, dont 832
 ont été retenues après des contrôles automatiques de couverture, d'activité
-étrangère et d'état du processeur. Le code, les scripts, la configuration, les
+étrangère et d'état du processeur ; une seconde campagne de 120 mesures (99
+retenues) compare trois variantes du produit. Le code, les scripts, la configuration, les
 traces brutes de PowerJoular et les scripts d'analyse permettent de refaire
 chaque chiffre de ce rapport.
 
@@ -25,7 +26,9 @@ On retient trois résultats.
   \item L'énergie suit surtout la durée, la puissance variant peu. L'organisation
         des accès mémoire du noyau pèse davantage que la compression :
         l'énergie par opération du produit naïf double quand ses données
-        sortent du cache.
+        sortent du cache, et le simple ordre $ikj$ divise son énergie par 3,2
+        à $n = 512$, soit une économie cinq à treize fois plus grande que le
+        coût du codec.
 \end{enumerate}
 
 La compression avec perte se justifie donc énergétiquement par les octets

@@ -72,7 +72,97 @@ La puissance moyenne du \emph{package} varie peu, de \SIrange{19}{22}{\watt}
 pendant le calcul. L'énergie suit donc surtout la durée : un code deux fois plus
 lent consomme environ deux fois plus. Au sein de ce projet, optimiser les accès
 mémoire est le levier qui fait le plus baisser l'énergie, avant même la
-compression.
+compression ; la section~\ref{sec:optim} le mesure.
+
+\section{Produit optimisé : ordre des boucles et blocs}
+\label{sec:optim}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{matmul_optim}
+  \caption{Trois variantes du produit sur données brutes (seconde
+  campagne) : énergie nette par produit (échelle
+  logarithmique), énergie nette par opération flottante ($E_\text{net}/2n^3$) et
+  débit. Barres : écart-type sur les runs retenus.}
+  \label{fig:optim}
+\end{figure}
+
+La section précédente attribue la dégradation du produit à l'accès par colonnes
+à $B$. Pour le vérifier, et chiffrer ce que rapporte une optimisation du noyau,
+deux variantes ont été ajoutées à la bibliothèque
+(\texttt{src/multiplication.c}) :
+\begin{itemize}
+  \item \textbf{ikj} : les deux boucles internes sont permutées. La boucle la
+        plus interne parcourt alors une ligne de $B$ et une ligne de $C$, de
+        façon contiguë : $c_{i\cdot} \mathrel{+}= a_{ik}\, b_{k\cdot}$. Le nombre
+        d'opérations est le même, seul l'ordre des additions change.
+  \item \textbf{par blocs} : les trois boucles sont découpées en tuiles de
+        $T \times T$ avec $T = 64$ (trois tuiles occupent \SI{96}{\kibi\byte},
+        qui tiennent dans le cache L2), et l'ordre $ikj$ est utilisé à
+        l'intérieur d'une tuile.
+\end{itemize}
+Les deux variantes sont vérifiées par les tests unitaires : elles doivent
+coïncider bit à bit avec la version naïve sur des matrices entières, y compris
+pour des tailles qui ne sont pas multiples de $T$ (section~\ref{sec:valid-mult}).
+
+Une seconde campagne (120 mesures de \SI{30}{\second}, 10 runs par
+configuration, phase de calcul seule, données brutes) les compare avec le
+même protocole et le même filtrage. 21 mesures sont exclues, toutes prises
+pendant les 23 premières minutes (runs 1 à 3), où l'activité étrangère
+dépassait \SI{5}{\percent} ; chaque configuration garde de 7 à 9 runs. Les
+deux lignes de base de repos sont retenues (\SI{9,9}{\watt} en moyenne) et la
+puissance du \emph{package} pendant le calcul est d'environ \SI{24}{\watt},
+plus élevée que lors de la campagne principale. L'énergie nette du produit naïf
+reste néanmoins proche de celle de la campagne principale
+(\SI{2,77}{\joule} contre \SI{2,60}{\joule} à $n = 512$, soit
+\SI{7}{\percent} d'écart) ; les comparaisons ci-dessous sont faites à
+l'intérieur de cette seule campagne.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Variantes du produit (moyenne sur les runs retenus). Gain : énergie
+  nette du produit naïf divisée par celle de la variante.}
+  \label{tab:optim}
+  \resizebox{\textwidth}{!}{\input{tables/matmul_optim}}
+\end{table}
+
+La figure~\ref{fig:optim} et le tableau~\ref{tab:optim} donnent trois
+résultats.
+\begin{itemize}
+  \item \textbf{L'ordre $ikj$ supprime la dégradation.} Son énergie par
+        opération reste de \SIrange{3,1}{3,2}{\nano\joule} pour toutes
+        les tailles, et son débit autour de \SI{4,4}{Gflop/s}. Le gain sur le
+        produit naïf croît avec $n$ : 1,6 à $n = 64$, 2,0 à $n = 128$, 3,0 à
+        $n = 256$ et 3,2 à $n = 512$. Cela confirme que l'accès par colonnes à
+        $B$ est bien la cause de la dégradation observée.
+  \item \textbf{Le gain en énergie est égal au gain en temps.} La puissance
+        reste la même pour les trois variantes (de
+        \SIrange{23,7}{24,8}{\watt} en moyenne). Les rapports d'énergie totale du \emph{package},
+        sans soustraction du repos, sont identiques à ceux du temps (3,21 à
+        $n = 512$). Aller plus vite ne coûte donc pas plus cher en puissance.
+  \item \textbf{Les blocs font moins bien que $ikj$ sur cette machine.} La
+        version par blocs reste à \SI{5,7}{\nano\joule} par opération et
+        \SI{2,5}{Gflop/s}. Elle bat la version naïve à partir de $n = 128$
+        (gain de 1,8 à $n = 512$), mais elle est 1,8 fois moins efficace que
+        $ikj$, et même moins efficace que la version naïve à $n = 64$. À
+        $n = 512$, une matrice occupe \SI{2}{\mebi\byte} : les trois tiennent
+        dans le cache L3 (\SI{6}{\mebi\byte}), et le préchargement matériel
+        suffit à alimenter la boucle $ikj$ qui parcourt des lignes entières.
+        Les tuiles raccourcissent la boucle interne à 64 éléments et ajoutent
+        des boucles, sans rien gagner sur la mémoire. Un essai préliminaire avec
+        $T$ de 16 à 128 donnait des temps voisins. Le découpage en blocs devrait
+        devenir utile pour des matrices plus grandes que le cache L3, qui ne
+        sont pas mesurées ici.
+\end{itemize}
+Aucune de ces versions n'est vectorisée à \texttt{-O2} avec GCC~15. Une
+bibliothèque BLAS optimisée, qui vectorise et combine plusieurs niveaux de
+blocs, ferait vraisemblablement mieux encore ; elle n'a pas été mesurée.
+
+L'effet de l'ordre des boucles est donc nettement plus grand que celui de la
+compression. À $n = 512$, passer du produit naïf à $ikj$ économise
+\SI{1,9}{\joule} par produit, soit environ cinq fois l'énergie de compression et
+de décompression des opérandes avec zfp (\SI{0,39}{\joule}) et treize fois
+celle de SZ3 (\SI{0,15}{\joule}) (tableau~\ref{tab:energy}).
 
 \section{Coût de la compression et de la décompression}
 

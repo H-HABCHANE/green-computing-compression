@@ -71,6 +71,11 @@ l'utilisation moyenne du CPU y reste sous \SI{10}{\percent}.
         bien qu'une dérive lente (température, état de la machine) se répartit
         sur toutes les configurations au lieu de pénaliser une seule d'entre
         elles.
+  \item Une seconde campagne, plus courte (\texttt{config/matmul\_optim.conf}),
+        compare trois variantes du produit (naïve, $ikj$, par blocs) sur
+        données brutes, phase de calcul seule : 3 variantes $\times$ 4 tailles
+        $\times$ 10 runs, soit 120 mesures, avec les mêmes durées, le même
+        ordre et le même filtrage (section~\ref{sec:optim}).
   \item La campagne reprend après une interruption (fichier \texttt{done.txt})
         et n'écrase jamais de données : un répertoire horodaté par campagne,
         contenant les traces brutes de PowerJoular.

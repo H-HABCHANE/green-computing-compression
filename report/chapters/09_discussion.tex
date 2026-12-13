@@ -103,11 +103,13 @@ décompression -- calcul.
   \item \textbf{Ne pas compresser pour économiser de l'énergie de calcul.} Sur des
         données en mémoire, la compression n'en fait pas baisser l'énergie : le
         noyau coûte autant sur données décompressées.
-  \item \textbf{Optimiser d'abord le noyau.} L'ordre des boucles du produit fait
-        varier l'énergie par opération d'un facteur 2,2 entre $n = 64$ et
-        $n = 512$, davantage que toute la compression à $n = 512$. Une version
-        par blocs ou une bibliothèque optimisée (BLAS) réduirait l'énergie
-        beaucoup plus que le choix du compresseur.
+  \item \textbf{Optimiser d'abord le noyau.} Permuter deux boucles du produit
+        ($ikj$ au lieu de $ijk$) divise son énergie par 3,2 à $n = 512$
+        (section~\ref{sec:optim}) : l'économie, \SI{1,9}{\joule} par produit,
+        vaut cinq fois le coût du codec zfp et treize fois celui de SZ3. Sur
+        cette machine, le découpage en blocs fait moins bien que $ikj$ tant que
+        les matrices tiennent dans le cache L3 : une optimisation se mesure
+        plutôt qu'elle ne se suppose.
   \item \textbf{Réserver la compression aux données qui circulent ou sont
         stockées,} et compresser des blocs assez grands : le coût relatif du
         codec décroît en $1/n$ et le rapport de compression augmente avec $n$.
@@ -143,6 +145,11 @@ décompression -- calcul.
   \item Le gouverneur et le turbo sont laissés à leur valeur par défaut. Les
         mesures sont réalistes, mais dépendent de l'état de la machine : les
         premiers et derniers passages consomment plus.
+  \item Les noyaux de la campagne principale sont des versions simples, non
+        vectorisées ; le produit compressé n'a été mesuré qu'avec la version
+        naïve. Avec un noyau plus rapide, le calcul coûte moins et le coût
+        relatif du codec augmente d'autant (environ trois fois pour le produit
+        $ikj$ à $n = 512$).
   \item Les configurations à $r = 10^{-2}$ et $10^{-6}$ n'ont que 2 ou 3 runs ;
         leur phase de calcul est celle mesurée à $10^{-4}$.
   \item Les matrices de la campagne sont rendues bien conditionnées par
