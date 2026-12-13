@@ -214,6 +214,37 @@ $n \le 128$, et de \SIrange{39}{67}{\percent} pour $n \ge 256$. Pour zfp, elle e
 coûte de \SIrange{42}{68}{\percent} (toutes bornes confondues). Un bloc compressé une fois et décompressé plusieurs
 fois amortit mieux son coût que ne le laisse voir la figure~\ref{fig:breakdown}.
 
+\section{Temps d'exécution et qualité numérique en fonction de $n$}
+\label{sec:temps-qualite}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{time_quality_vs_n}
+  \caption{En haut : temps mesuré d'une utilisation en fonction de $n$,
+  $r = 10^{-4}$ (brut : calcul seul ; zfp et SZ3 : compression + décompression +
+  calcul ; écart-type obtenu en additionnant les variances des phases). En bas :
+  erreur sur le résultat, mêmes matrices et même borne (campagne de qualité,
+  chapitre~\ref{chap:compression}). Le produit brut est exact (erreur nulle) et
+  n'apparaît pas sur l'axe logarithmique.}
+  \label{fig:timequality}
+\end{figure}
+
+\paragraph{Le temps suit l'énergie.} La figure~\ref{fig:timequality} (en haut)
+reproduit la tendance de la figure~\ref{fig:total} : le surcoût en temps de la
+compression diminue quand $n$ augmente. Pour Gauss, une utilisation avec SZ3
+prend 4,4 fois le temps brut à $n = 64$ et 1,36 fois à $n = 512$ ; avec zfp, 5,3
+puis 1,58 fois. Pour le produit à $n = 512$, le surcoût n'est plus que de
+\SI{9}{\percent} (SZ3) et \SI{17}{\percent} (zfp). SZ3 est plus rapide que zfp
+dans toutes les configurations, comme il consomme moins d'énergie.
+
+\paragraph{L'erreur croît lentement avec $n$.} À borne relative fixe, l'erreur
+sur la solution de Gauss passe de \num{1.4e-7} à \num{1.4e-6} avec SZ3 et de
+\num{2.1e-8} à \num{2.9e-7} avec zfp quand $n$ va de 64 à 512 : un bloc plus grand
+cumule plus de valeurs perturbées dans chaque produit scalaire. L'ordre entre
+les compresseurs ne change pas : zfp reste 3 à 8 fois plus précis que SZ3 pour
+les trois noyaux et toutes les tailles. Sans compression, l'erreur des solveurs
+reste au niveau de l'arrondi (\num{e-15}).
+
 \section{zfp et SZ3}
 
 À $r = 10^{-4}$, SZ3 décompresse avec moins d'énergie que zfp dans toutes les

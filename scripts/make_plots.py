@@ -259,6 +259,51 @@ def main():
     fig.savefig(FIG / ("tradeoff_n%d.pdf" % nmax))
     plt.close(fig)
 
+    # ---- Fig 7: execution time and numerical error vs n (r = EB_MAIN) -----------------
+    def time_total(algo, method, n):
+        """mean and std (variances add) of the measured time of one use; None if incomplete."""
+        op = "matmul" if algo == "matmul" else "gauss"
+        mu, var = 0.0, 0.0
+        for p in (["compute"] if method == "raw" else ["compress", "decompress", "compute"]):
+            a = algo if p == "compute" else op
+            s = S.get((a, method, n, "0" if method == "raw" else EB_MAIN, p)) or \
+                S.get((a, method, n, "0.0", p))
+            if s is None:
+                return None
+            mu += float(s["t_iter_s_mean"])
+            var += float(s["t_iter_s_std"] or 0) ** 2
+        return mu, math.sqrt(var)
+
+    fig, axs = plt.subplots(2, 3, figsize=(7.2, 4.8), constrained_layout=True)
+    for j, a in enumerate(ALGOS):
+        top, bot = axs[0][j], axs[1][j]
+        top.set_title(ALGO_LABEL[a], color=TEXT)
+        for m in METHODS:
+            pts = [(n, time_total(a, m, n)) for n in sizes]
+            pts = [(n, v) for n, v in pts if v]
+            if pts:
+                top.errorbar([n for n, _ in pts], [v[0] for _, v in pts], yerr=[v[1] for _, v in pts],
+                             color=COLOR[m], marker=MARKER[m], label=LABEL[m], capsize=2,
+                             markeredgecolor="white", markeredgewidth=0.8)
+            # matmul raw is exact (error 0): no point on a log axis
+            qs = [(n, Q.get((a, m, n, "0" if m == "raw" else EB_MAIN))) for n in sizes]
+            qs = [(n, float(q["res_rel_l2"] if a == "matmul" else q["res_err_inf"])) for n, q in qs if q]
+            qs = [(n, e) for n, e in qs if e > 0]
+            if qs:
+                bot.plot([n for n, _ in qs], [e for _, e in qs], color=COLOR[m], marker=MARKER[m],
+                         label=LABEL[m], markeredgecolor="white", markeredgewidth=0.8)
+        for ax in (top, bot):
+            ax.set_xscale("log", base=2)
+            ax.set_yscale("log")
+            ax.set_xticks(sizes, [str(n) for n in sizes])
+        bot.set_xlabel("$n$")
+        bot.set_ylabel(r"$\|\widetilde{C}-C\|_F/\|C\|_F$" if a == "matmul" else r"$\|x-x^\star\|_\infty$")
+    axs[0][0].set_ylabel("temps d'une utilisation (s)")
+    axs[0][0].legend(loc="upper left")
+    axs[1][1].legend(loc="center right")
+    fig.savefig(FIG / "time_quality_vs_n.pdf")
+    plt.close(fig)
+
     # ---- Table: mean +- std of energy and time per phase ----------------------------
     def fmt(m, s):
         return r"\num{%.3g} $\pm$ \num{%.2g}" % (m, s)
