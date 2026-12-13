@@ -19,6 +19,7 @@ Le rapport complet est dans [`report/main.pdf`](report/main.pdf).
 | `results/measurements/` | campagnes : traces brutes de PowerJoular, `runs.csv`, résumés énergétiques |
 | `results/csv/` | métriques de qualité (taux de compression, erreurs) |
 | `report/` | rapport LaTeX, figures et tableaux générés |
+| `docs/figures/` | figures principales en PNG, affichées dans ce README |
 | `data/PROVENANCE.md` | origine des données et vérifications |
 
 Les données SDRBench (3,3 Go) et les sources de SZ3 ne sont pas versionnées.
@@ -68,3 +69,30 @@ cd report && latexmk -pdf main.tex
 - Optimiser le noyau pèse plus que la compression : l'ordre de boucles ikj divise
   l'énergie du produit par 3,2 à n = 512 (3,2 nJ/flop au lieu de 10). Le découpage en
   blocs (T = 64) ne gagne que 1,8 : les matrices tiennent encore dans le cache L3.
+
+## Graphes
+
+Toutes les valeurs sont mesurées (moyenne et écart-type sur 10 runs, PowerJoular/RAPL,
+énergie nette après soustraction du repos). Les versions PDF et les autres figures sont
+dans [`report/figures/`](report/figures/) ; les commentaires sont au chapitre 8 du rapport.
+
+**Énergie d'une utilisation en fonction de n** (brut : calcul seul ; zfp et SZ3 :
+compression + décompression + calcul, r = 10⁻⁴)
+
+![Énergie totale en fonction de n](docs/figures/energy_total_vs_n.png)
+
+**Part de la compression et de la décompression**, rapportée à l'énergie du calcul brut
+
+![Décomposition de l'énergie](docs/figures/energy_breakdown_relative.png)
+
+**Temps d'exécution (en haut) et erreur sur le résultat (en bas) en fonction de n**
+
+![Temps et qualité numérique en fonction de n](docs/figures/time_quality_vs_n.png)
+
+**Compromis énergie – précision** à n = 512, pour les trois bornes d'erreur
+
+![Compromis énergie précision](docs/figures/tradeoff_n512.png)
+
+**Produit de matrices : naïf (ijk), ikj et par blocs**
+
+![Variantes du produit de matrices](docs/figures/matmul_optim.png)
