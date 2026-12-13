@@ -19,6 +19,18 @@
  */
 int matmul_naive(const matrix_t *A, const matrix_t *B, matrix_t *C);
 
+/* Optimised variants of the same product (same 2*n^3 operations, other
+ * memory access order), measured to compare their energy with matmul_naive.
+ *   matmul_ikj   : loop order (i, k, j); the inner loop reads B and C by rows
+ *                  (unit stride) instead of B by columns (stride n).
+ *   matmul_tiled : (i, k, j) on MATMUL_TILE x MATMUL_TILE tiles, so that the
+ *                  three tiles in use (3 x 32 KiB) stay in the L2 cache. */
+#ifndef MATMUL_TILE
+#define MATMUL_TILE 64
+#endif
+int matmul_ikj(const matrix_t *A, const matrix_t *B, matrix_t *C);
+int matmul_tiled(const matrix_t *A, const matrix_t *B, matrix_t *C);
+
 /* Same product, loop order (i, k, j). Used ONLY as an independent reference
  * in the tests (different summation order, same exact result on integer data). */
 int matmul_ikj_reference(const matrix_t *A, const matrix_t *B, matrix_t *C);

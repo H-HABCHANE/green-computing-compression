@@ -76,17 +76,21 @@ log() { echo "[$(date +%H:%M:%S)] $*" | tee -a "$LOG"; }
 
 # ---------- job list (deterministic order) ----------
 # job line: run|algo|method|n|eb|phase
+# optional settings (defaults = full campaign): METHODS measured in the compute
+# phase, CODEC_PHASES=0 to skip the compress/decompress phases
+METHODS=${METHODS:-raw zfp sz}
+CODEC_PHASES=${CODEC_PHASES:-1}
 if [ ! -f "$DIR/jobs.txt" ]; then
     {
         for r in $(seq 1 "$RUNS"); do
             for n in $SIZES; do
                 for a in $ALGOS; do
-                    for m in raw zfp sz; do
+                    for m in $METHODS; do
                         e=$EB_MAIN; [ $m = raw ] && e=0
                         echo "$r|$a|$m|$n|$e|compute"
                     done
                     # compress / decompress: operand sets of gauss (TS) and matmul (TS+PSL)
-                    if [ "$a" != cholesky ]; then
+                    if [ "$CODEC_PHASES" = 1 ] && { [ "$a" = matmul ] || [ "$a" = gauss ]; }; then
                         for m in zfp sz; do for ph in compress decompress; do
                             echo "$r|$a|$m|$n|$EB_MAIN|$ph"
                         done; done
@@ -94,9 +98,9 @@ if [ ! -f "$DIR/jobs.txt" ]; then
                 done
             done
         done
-        for r in $(seq 1 "$RUNS_EXTRA"); do
+        [ "$CODEC_PHASES" = 1 ] && for r in $(seq 1 "$RUNS_EXTRA"); do
             for e in $EB_EXTRA; do for n in $SIZES; do for a in $ALGOS; do
-                [ "$a" = cholesky ] && continue
+                [ "$a" = matmul ] || [ "$a" = gauss ] || continue
                 for m in zfp sz; do for ph in compress decompress; do
                     echo "$r|$a|$m|$n|$e|$ph"
                 done; done

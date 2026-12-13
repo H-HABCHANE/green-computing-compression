@@ -127,6 +127,59 @@ static void test_real_vs_reference(size_t n)
     matrix_free(C2);
 }
 
+/*
+ * Optimised variants (matmul_ikj, matmul_tiled) against matmul_naive:
+ * bit-exact on integer data (any summation order is exact), including sizes
+ * that are not multiples of the tile (partial tiles), round-off bound on reals.
+ */
+typedef int (*matmul_fn)(const matrix_t *, const matrix_t *, matrix_t *);
+
+static void test_variant(matmul_fn f, const char *name, size_t m, size_t n, size_t p, int integer)
+{
+    matrix_t *A = matrix_create(m, n), *B = matrix_create(n, p);
+    matrix_t *C1 = matrix_create(m, p), *C2 = matrix_create(m, p);
+    for (size_t i = 0; i < m * n; i++)
+        A->data[i] = integer ? rng_int(8) : rng_uniform();
+    for (size_t i = 0; i < n * p; i++)
+        B->data[i] = integer ? rng_int(8) : rng_uniform();
+    for (size_t i = 0; i < m * p; i++)
+        C2->data[i] = 12345.0; /* the variant must overwrite C, not accumulate */
+    matmul_naive(A, B, C1);
+    CHECK(f(A, B, C2) == GC_OK, "%s returns OK (%zux%zu * %zux%zu)", name, m, n, n, p);
+    double err = compare_matrices(C1, C2).max_abs;
+    if (integer)
+        CHECK(err == 0.0, "%s integer product exact (%zux%zu * %zux%zu)", name, m, n, n, p);
+    else {
+        double bound = 2.0 * (double)n * DBL_EPSILON * (double)n;
+        CHECK(err <= bound, "%s real round-off %.3e <= %.3e (n=%zu)", name, err, bound, n);
+    }
+    matrix_free(A);
+    matrix_free(B);
+    matrix_free(C1);
+    matrix_free(C2);
+}
+
+static void test_variants(void)
+{
+    const matmul_fn fs[] = {matmul_ikj, matmul_tiled};
+    const char *names[] = {"ikj", "tiled"};
+    const size_t sz[][3] = {{1, 1, 1}, {7, 13, 5}, {64, 64, 64}, {65, 63, 66},
+                            {100, 37, 250}, {130, 70, 200}, {256, 256, 256}};
+    for (size_t v = 0; v < 2; v++) {
+        for (size_t s = 0; s < sizeof sz / sizeof sz[0]; s++)
+            test_variant(fs[v], names[v], sz[s][0], sz[s][1], sz[s][2], 1);
+        test_variant(fs[v], names[v], 200, 200, 200, 0);
+        test_variant(fs[v], names[v], 512, 512, 512, 0);
+        matrix_t *S = matrix_create(4, 4), *T = matrix_create(4, 4), *U = matrix_create(3, 4);
+        CHECK(fs[v](S, T, S) == GC_ERR_ALIAS, "%s aliasing detected", names[v]);
+        CHECK(fs[v](U, U, T) == GC_ERR_DIM, "%s dimension mismatch detected", names[v]);
+        CHECK(fs[v](NULL, T, S) == GC_ERR_NULL, "%s NULL detected", names[v]);
+        matrix_free(S);
+        matrix_free(T);
+        matrix_free(U);
+    }
+}
+
 static void test_errors(void)
 {
     matrix_t *A = matrix_create(2, 3), *B = matrix_create(2, 3), *C = matrix_create(2, 3);
@@ -172,5 +225,6 @@ int main(void)
     test_integer_vs_reference(64, 64, 64);
     test_integer_vs_reference(128, 128, 128);
     test_integer_vs_reference(100, 37, 250);
+    test_variants();
     return TEST_SUMMARY("test_matrix");
 }

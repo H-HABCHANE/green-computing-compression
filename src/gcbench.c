@@ -57,10 +57,18 @@
 #include "sdrbench.h"
 #include "validation.h"
 
-typedef enum { ALGO_MATMUL, ALGO_GAUSS, ALGO_CHOLESKY } algo_t;
+typedef enum { ALGO_MATMUL, ALGO_GAUSS, ALGO_CHOLESKY, ALGO_MATMUL_IKJ, ALGO_MATMUL_TILED } algo_t;
 typedef enum { PH_COMPRESS, PH_DECOMPRESS, PH_COMPUTE, PH_PIPELINE, PH_QUALITY } phase_t;
 
-static const char *ALGO_NAMES[] = {"matmul", "gauss", "cholesky"};
+static const char *ALGO_NAMES[] = {"matmul", "gauss", "cholesky", "matmul_ikj", "matmul_tiled"};
+#define N_ALGOS 5
+
+/* matmul = textbook (i,j,k) product; matmul_ikj / matmul_tiled = optimised
+   variants of the same product (same operands, same flops). */
+static int is_matmul(algo_t a)
+{
+    return a == ALGO_MATMUL || a == ALGO_MATMUL_IKJ || a == ALGO_MATMUL_TILED;
+}
 static const char *PHASE_NAMES[] = {"compress", "decompress", "compute", "pipeline", "quality"};
 
 typedef struct {
@@ -94,7 +102,7 @@ typedef struct {
 static void usage(const char *p)
 {
     fprintf(stderr,
-            "usage: %s --algo matmul|gauss|cholesky --method raw|zfp|sz --n N\n"
+            "usage: %s --algo matmul|matmul_ikj|matmul_tiled|gauss|cholesky --method raw|zfp|sz --n N\n"
             "          [--eb REL=1e-4] [--phase compress|decompress|compute|pipeline|quality]\n"
             "          [--duration S=10] [--field TS] [--field2 PSL]\n"
             "          [--data data/extracted/1800x3600] [--matrix shifted|raw] [--wait]\n"
@@ -125,7 +133,7 @@ static int parse_args(int argc, char **argv, options_t *o)
         if (!v) { fprintf(stderr, "missing value for %s\n", a); return -1; }
         i++;
         if (!strcmp(a, "--algo")) {
-            if ((k = parse_index(v, ALGO_NAMES, 3)) < 0) return -1;
+            if ((k = parse_index(v, ALGO_NAMES, N_ALGOS)) < 0) return -1;
             o->algo = (algo_t)k; have_algo = 1;
         } else if (!strcmp(a, "--method")) {
             if (codec_parse(v, &o->method) != GC_OK) return -1;
@@ -209,6 +217,10 @@ static int do_compute(const options_t *o, ctx_t *c)
     switch (o->algo) {
     case ALGO_MATMUL:
         return matmul_naive(c->Bt[0], c->Bt[1], c->Ct);
+    case ALGO_MATMUL_IKJ:
+        return matmul_ikj(c->Bt[0], c->Bt[1], c->Ct);
+    case ALGO_MATMUL_TILED:
+        return matmul_tiled(c->Bt[0], c->Bt[1], c->Ct);
     case ALGO_GAUSS:
         if ((rc = build_matrix(o, c->Bt[0], c->At)) != GC_OK)
             return rc;
@@ -244,7 +256,7 @@ static int setup(const options_t *o, ctx_t *c)
     const size_t n = o->n;
     size_t i0, j0;
     char path[1024];
-    c->nops = o->algo == ALGO_MATMUL ? 2 : 1;
+    c->nops = is_matmul(o->algo) ? 2 : 1;
     sdr_centre_block(SDR_CESM_NY, SDR_CESM_NX, n, &i0, &j0);
     for (size_t k = 0; k < c->nops; k++) {
         const char *f = k == 0 ? o->field : o->field2;
@@ -268,7 +280,7 @@ static int setup(const options_t *o, ctx_t *c)
         if ((rc = codec_init(&c->cd[k], o->method, n, n, c->eb_abs[k])) != GC_OK)
             return rc;
     }
-    if (o->algo == ALGO_MATMUL) {
+    if (is_matmul(o->algo)) {
         c->C = matrix_create(n, n);
         c->Ct = matrix_create(n, n);
         if (!c->C || !c->Ct)
@@ -332,7 +344,9 @@ static double phase_flops(const options_t *o)
     if (o->phase != PH_COMPUTE && o->phase != PH_PIPELINE)
         return 0.0;
     switch (o->algo) {
-    case ALGO_MATMUL: return matmul_flops(o->n, o->n, o->n);
+    case ALGO_MATMUL:
+    case ALGO_MATMUL_IKJ:
+    case ALGO_MATMUL_TILED: return matmul_flops(o->n, o->n, o->n);
     case ALGO_GAUSS: return gauss_flops(o->n);
     case ALGO_CHOLESKY: return cholesky_flops(o->n);
     }
@@ -377,7 +391,7 @@ int main(int argc, char **argv)
     int qrc = do_compute(&o, &c);
     double res_inf = NAN, res_l2 = NAN, bwd = NAN;
     if (qrc == GC_OK) {
-        if (o.algo == ALGO_MATMUL) {
+        if (is_matmul(o.algo)) {
             error_stats_t e = compare_matrices(c.C, c.Ct);
             res_inf = e.max_abs;
             res_l2 = e.rel_l2;
@@ -423,9 +437,9 @@ int main(int argc, char **argv)
     printf("%s,%s,%s,%s,%s,%s,%zu,%.3g,%.9g,%s,%zu,%.3f,%.3f,%.6f,%.9g,%.9g,%zu,%zu,"
            "%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.6g,%.9g,%.6g,%s\n",
            o.run_id, ALGO_NAMES[o.algo], codec_name(o.method),
-           o.algo == ALGO_CHOLESKY ? "spd" : o.algo == ALGO_MATMUL ? "block"
+           o.algo == ALGO_CHOLESKY ? "spd" : is_matmul(o.algo) ? "block"
                                              : (o.raw_matrix ? "raw" : "shifted"),
-           o.field, o.algo == ALGO_MATMUL ? o.field2 : "", o.n,
+           o.field, is_matmul(o.algo) ? o.field2 : "", o.n,
            o.method == CODEC_RAW ? 0.0 : o.eb_rel, c.eb_abs[0], PHASE_NAMES[o.phase], iters,
            e0, e1, el, iters ? el / (double)iters : 0.0, phase_flops(&o), orig_bytes, comp_bytes,
            comp_bytes ? (double)orig_bytes / (double)comp_bytes : 0.0,
