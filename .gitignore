@@ -35,3 +35,7 @@ __pycache__/
 *.swp
 .vscode/
 .idea/
+
+# Moodle submission files
+/green-computing-compression.zip
+/rapport_green_computing_Habchane.pdf
