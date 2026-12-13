@@ -1,0 +1,224 @@
+% Chapitre 4 -- Fondements mathématiques des algorithmes
+% (rédigé progressivement : 4.1 à l'étape 5 ; Gauss et Cholesky aux étapes 6 et 7)
+\chapter{Fondements mathématiques des algorithmes}
+\label{chap:algorithmes}
+
+Les trois noyaux étudiés relèvent de l'algèbre linéaire dense. Ils ont tous une
+complexité cubique en la taille $n$ de la matrice, mais diffèrent par leur motif
+d'accès mémoire et par leur sensibilité aux perturbations des données, ce qui en
+fait de bons révélateurs de l'effet d'une compression avec perte.
+
+Toutes les matrices sont stockées en double précision (IEEE~754 binaire64,
+précision machine $u = 2^{-53} \approx 1{,}1\times10^{-16}$), de façon contiguë et
+en ordre ligne (\emph{row-major}) : l'élément $a_{ij}$ d'une matrice
+$m \times n$ occupe la position $i\,n + j$. Cet ordre est celui des fichiers
+SDRBench, ce qui évite toute transposition lors de la lecture.
+
+\section{Multiplication de matrices}
+\label{sec:algo-mult}
+
+\subsection{Définition et coût}
+
+Pour $A \in \mathbb{R}^{m\times n}$ et $B \in \mathbb{R}^{n\times p}$, le produit
+$C = AB \in \mathbb{R}^{m\times p}$ est défini par
+\begin{equation}
+  c_{ij} \;=\; \sum_{k=1}^{n} a_{ik}\, b_{kj},
+  \qquad 1 \le i \le m,\; 1 \le j \le p .
+  \label{eq:matmul}
+\end{equation}
+Chaque coefficient demande $n$ multiplications et $n$ additions ; le produit
+complet coûte donc
+\begin{equation}
+  \mathcal{F}(m,n,p) = 2\,m\,n\,p
+  \quad\text{opérations flottantes, soit } 2n^3 \text{ pour des matrices carrées.}
+  \label{eq:matmul-flops}
+\end{equation}
+Ce décompte servira à normaliser l'énergie mesurée (énergie par opération
+flottante, en joules par flop).
+
+Conformément au sujet, l'implémentation retenue est la triple boucle classique
+dans l'ordre $(i,j,k)$, sans découpage en blocs, sans vectorisation explicite ni
+appel à BLAS (algorithme~\ref{alg:matmul}). L'accumulation de $c_{ij}$ se fait
+dans une variable locale, maintenue en registre par le compilateur.
+
+\begin{algorithm}[htbp]
+  \caption{Produit matriciel classique $C \leftarrow AB$ (ordre $i,j,k$).}
+  \label{alg:matmul}
+  \begin{algorithmic}[1]
+    \For{$i = 1$ \textbf{to} $m$}
+      \For{$j = 1$ \textbf{to} $p$}
+        \State $s \gets 0$
+        \For{$k = 1$ \textbf{to} $n$}
+          \State $s \gets s + a_{ik}\, b_{kj}$
+        \EndFor
+        \State $c_{ij} \gets s$
+      \EndFor
+    \EndFor
+  \end{algorithmic}
+\end{algorithm}
+
+\subsection{Comportement mémoire}
+
+Dans la boucle interne, $A$ est parcourue le long d'une ligne (accès contigu)
+tandis que $B$ est parcourue le long d'une colonne, avec un pas de $p$ éléments,
+soit $8p$ octets. Pour $p \ge 64$, chaque accès à $B$ touche une ligne de cache
+différente : dès que $B$ ne tient plus dans le cache, l'algorithme devient limité
+par la mémoire. Cette propriété est volontairement conservée : c'est elle qui
+rend plausible un effet de la compression, dont l'intérêt annoncé est de
+réduire les volumes de données transférés.
+
+\subsection{Stabilité numérique}
+
+En arithmétique flottante, le produit calculé $\widehat{C}$ vérifie la borne
+classique \autocite{higham2002}
+\begin{equation}
+  |\widehat{C} - C| \;\le\; \gamma_n\, |A|\,|B|,
+  \qquad \gamma_n = \frac{n u}{1 - n u},
+  \label{eq:matmul-err}
+\end{equation}
+où les valeurs absolues et l'inégalité s'entendent coefficient par coefficient.
+Le produit est donc stable : une perturbation $\delta A$ introduite par la
+compression se propage linéairement, $\widehat{C}-C \approx \delta A\,B + A\,\delta B$,
+sans amplification par un conditionnement. On s'attend par conséquent à ce que
+la multiplication soit le noyau le \emph{moins} sensible à la compression.
+
+\section{Élimination de Gauss avec pivot partiel}
+\label{sec:algo-gauss}
+
+\subsection{Protocole imposé}
+
+Conformément au sujet, on fixe la solution exacte $x^\star = (1,\dots,1)^\mathsf{T}$,
+on calcule le second membre $b = A x^\star$ avec la matrice \emph{originale},
+puis on résout $Ax=b$. L'écart $\|x - x^\star\|_\infty$ mesure directement
+l'erreur commise ; lorsque la résolution utilise une matrice décompressée
+$\widetilde{A} = A + \delta A$, il mesure l'effet de la compression.
+
+\subsection{Algorithme et coût}
+
+À l'étape $k$, le pivot est l'élément de plus grand module de la colonne $k$
+sur ou sous la diagonale ; la ligne correspondante est échangée avec la ligne
+$k$ (et de même pour $b$). Les multiplicateurs vérifient alors $|l_{ik}| \le 1$.
+L'élimination coûte $\tfrac{2}{3}n^3 + \mathcal{O}(n^2)$ opérations et la
+remontée $n^2$ (algorithme~\ref{alg:gauss}).
+
+\begin{algorithm}[htbp]
+  \caption{Élimination de Gauss avec pivot partiel, puis remontée.}
+  \label{alg:gauss}
+  \begin{algorithmic}[1]
+    \For{$k = 1$ \textbf{to} $n$}
+      \State $p \gets \arg\max_{i \ge k} |a_{ik}|$
+      \If{$|a_{pk}| \le n\,\varepsilon \max_{ij}|a_{ij}|$} \Return \textsc{singulière} \EndIf
+      \State échanger les lignes $k$ et $p$ de $A$ et de $b$
+      \For{$i = k+1$ \textbf{to} $n$}
+        \State $l \gets a_{ik}/a_{kk}$;\quad $a_{ij} \gets a_{ij} - l\,a_{kj}$ ($j>k$);\quad $b_i \gets b_i - l\,b_k$
+      \EndFor
+    \EndFor
+    \For{$i = n$ \textbf{downto} $1$}
+      \State $x_i \gets \bigl(b_i - \sum_{j>i} a_{ij}x_j\bigr)/a_{ii}$
+    \EndFor
+  \end{algorithmic}
+\end{algorithm}
+
+Le test de singularité est relatif ($\varepsilon$ est l'epsilon machine) :
+un pivot de l'ordre des erreurs d'arrondi commises sur $A$ elle-même est
+déclaré nul, et le solveur renvoie une erreur au lieu d'un résultat dénué de sens.
+
+\subsection{Stabilité et conditionnement}
+
+Le pivot partiel rend l'élimination stable en pratique (au sens inverse) : la
+solution calculée $\widehat{x}$ est la solution exacte d'un système voisin
+$(A+\Delta A)\widehat{x} = b$ avec $\|\Delta A\| \lesssim \rho_n\, n\, u\,\|A\|$,
+où $\rho_n$ est le facteur de croissance \autocite{higham2002}. On contrôle cette
+propriété par l'erreur inverse normalisée de Rigal--Gaches
+\begin{equation}
+  \eta(\widehat{x}) = \frac{\|b - A\widehat{x}\|_\infty}{\|A\|_\infty\|\widehat{x}\|_\infty + \|b\|_\infty}.
+\end{equation}
+L'erreur directe, elle, est amplifiée par le conditionnement :
+\begin{equation}
+  \frac{\|\widehat{x} - x^\star\|}{\|x^\star\|} \;\lesssim\; \kappa(A)\,
+  \frac{\|\delta A\|}{\|A\|},
+  \qquad \kappa(A) = \|A\|\,\|A^{-1}\| .
+  \label{eq:cond}
+\end{equation}
+Une perturbation $\delta A$ due à la compression est donc amplifiée d'un
+facteur $\kappa(A)$ : c'est le point central de l'étude des solveurs.
+
+\subsection{Conditionnement des blocs SDRBench et construction retenue}
+\label{sec:construction}
+
+Les champs climatiques sont lisses : un bloc extrait est numériquement de faible
+rang. Sur les champs TS, PSL, CLDHGH et FLDSC (blocs centraux,
+$n = 64$ à $512$), on mesure $\kappa_2 \approx 10^{10}$ à $10^{12}$. Sans
+compression, Gauss retrouve encore $x^\star$ à $10^{-7}$--$10^{-5}$ près, mais
+une perturbation uniforme d'amplitude relative $10^{-4}$ --- l'ordre de grandeur
+d'une compression avec perte --- donne $\|x - x^\star\|_\infty$ entre $10$ et
+$400$ : la solution n'a plus aucun sens, comme le prévoit~\eqref{eq:cond}.
+
+Pour que la comparaison des compresseurs porte sur une quantité mesurable, la
+campagne énergétique utilise, pour un bloc $B$ extrait, la matrice
+\begin{equation}
+  A = B + \operatorname{diag}\Bigl(\textstyle\sum_{j} |b_{ij}|\Bigr),
+  \label{eq:shift}
+\end{equation}
+à diagonale dominante, de conditionnement $\kappa_2 \approx 2$ à $50$ sur les
+mêmes blocs (erreur après la même perturbation : $10^{-8}$ à $2\times10^{-4}$).
+Ce qui est compressé est la donnée scientifique, c'est-à-dire le bloc $B$ ;
+la transformation~\eqref{eq:shift}, de coût $\mathcal{O}(n^2)$, est appliquée
+\emph{après} la décompression, au bloc $\widetilde{B}$, par le même code pour les
+trois méthodes (brut, zfp, SZ). Le second membre $b = Ax^\star$ est toujours
+calculé avec la matrice construite sur le bloc \emph{original}. Les blocs bruts sont conservés pour un tableau
+complémentaire de qualité numérique, qui illustre l'effet du conditionnement.
+
+\section{Décomposition de Cholesky}
+\label{sec:algo-cholesky}
+
+\subsection{Construction d'une matrice symétrique définie positive}
+
+Le sujet impose $A$ symétrique définie positive (SPD). La seule symétrisation
+$S = (B + B^\mathsf{T})/2$ ne suffit pas ($S$ a en général des valeurs propres
+négatives). On pose
+\begin{equation}
+  A = S + \operatorname{diag}\Bigl(\textstyle\sum_j |s_{ij}| + \delta\Bigr),
+  \qquad \delta > 0 .
+  \label{eq:spd}
+\end{equation}
+$A$ est symétrique, à diagonale strictement dominante et à diagonale
+positive ; par le théorème de Gershgorin toutes ses valeurs propres sont
+strictement positives, donc $A$ est SPD. Cette construction coûte
+$\mathcal{O}(n^2)$ et reste bien conditionnée, contrairement à l'alternative
+$B^\mathsf{T}B + \delta I$, dont le conditionnement vaut $\kappa(B)^2$.
+
+\subsection{Algorithme}
+
+On calcule $A = LL^\mathsf{T}$ avec $L$ triangulaire inférieure à diagonale
+positive, puis on résout $Ly = b$ et $L^\mathsf{T}x = y$
+(algorithme~\ref{alg:cholesky}). Le coût est de $\tfrac{1}{3}n^3$ opérations, la
+moitié de Gauss, et aucun pivotage n'est nécessaire : la factorisation de
+Cholesky d'une matrice SPD est inconditionnellement stable
+\autocite{higham2002}. Un pivot $d \le 0$ prouve que la matrice n'est pas SPD ;
+le solveur s'arrête alors avec un code d'erreur.
+
+\begin{algorithm}[htbp]
+  \caption{Factorisation de Cholesky (variante par lignes), lecture du seul triangle inférieur.}
+  \label{alg:cholesky}
+  \begin{algorithmic}[1]
+    \For{$j = 1$ \textbf{to} $n$}
+      \State $d \gets a_{jj} - \sum_{k<j} l_{jk}^2$
+      \If{$d \le 0$} \Return \textsc{non SPD} \EndIf
+      \State $l_{jj} \gets \sqrt{d}$
+      \For{$i = j+1$ \textbf{to} $n$}
+        \State $l_{ij} \gets \bigl(a_{ij} - \sum_{k<j} l_{ik}\, l_{jk}\bigr)/l_{jj}$
+      \EndFor
+    \EndFor
+  \end{algorithmic}
+\end{algorithm}
+
+\subsection{Compression et symétrie}
+
+La compression avec perte ne préserve pas la symétrie d'une matrice. Elle ne
+s'applique cependant ici qu'au bloc $B$ : la construction~\eqref{eq:spd} est
+effectuée sur le bloc décompressé $\widetilde{B}$, si bien que la matrice
+$\widetilde{A}$ résolue est exactement symétrique et, par le même argument de
+Gershgorin, définie positive quel que soit le niveau de compression.
+L'implémentation ne lit de toute façon que le triangle inférieur, ce qui la
+rend robuste à une éventuelle asymétrie de l'entrée.

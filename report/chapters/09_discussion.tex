@@ -1,0 +1,151 @@
+% Chapitre 9 -- Discussion et recommandations
+\chapter{Discussion et recommandations}
+\label{chap:discussion}
+
+\section{Réponses aux trois questions}
+
+\paragraph{Coût de chaque phase.} Le calcul domine pour les grandes tailles, et son
+énergie ne dépend pas de la méthode de compression. Le codec ajoute une énergie en
+$O(n^2)$, qui va de quelques millijoules à \SI{0,5}{\joule} selon le compresseur,
+la borne et la taille. Pour des blocs de taille 64, il coûte plusieurs fois
+l'énergie du calcul ; pour des blocs de taille 512, il en coûte de
+\SIrange{6}{34}{\percent} avec SZ3 à $r = 10^{-4}$
+(chapitre~\ref{chap:resultats}).
+
+\paragraph{Dégradation numérique.} L'erreur sur le résultat suit l'erreur introduite
+sur les données, multipliée par le conditionnement. Avec les matrices bien
+conditionnées de la campagne, elle reste de l'ordre de $r$. Sur les blocs bruts,
+dont le conditionnement atteint $10^{10}$ à $10^{12}$, la compression détruit la
+solution de Gauss, sauf avec zfp à $r = 10^{-6}$
+(tableau~\ref{tab:rawblock}). Les solveurs restent stables au sens inverse
+dans tous les cas : c'est le problème qui est mal conditionné, pas l'algorithme.
+
+\paragraph{Quand la compression se justifie.} Dans la chaîne mesurée, une seule
+machine et des données déjà en mémoire, la compression ne fait jamais baisser
+l'énergie : le calcul sur données décompressées coûte autant que sur données
+brutes, et le codec s'y ajoute. Elle ne peut se justifier énergétiquement que
+par ce qu'elle évite \emph{ailleurs} : des octets qui ne sont ni stockés, ni
+transférés, ni gardés en mémoire.
+
+\section{Seuil de rentabilité}
+
+Les mesures permettent d'exprimer ce seuil sans hypothèse sur le support de
+stockage ou le réseau. On note $E_\text{codec}$ l'énergie de la compression et de
+la décompression, et $\Delta B$ le nombre d'octets économisés (taille d'origine
+moins taille compressée). La compression est rentable si déplacer ou stocker un
+octet coûte plus de
+\begin{equation}
+  e^\star = \frac{E_\text{codec}}{\Delta B} .
+  \label{eq:seuil}
+\end{equation}
+Pour le bloc \texttt{TS} de taille 512 à $r = 10^{-4}$, $e^\star$ vaut
+\SI{43}{\nano\joule\per\byte} avec SZ3 et \SI{96}{\nano\joule\per\byte} avec zfp.
+Il descend à \SI{37}{\nano\joule\per\byte} avec SZ3 à $r = 10^{-2}$ et monte à
+\SI{148}{\nano\joule\per\byte} avec zfp à $r = 10^{-6}$. Pour des blocs de
+taille 64, il est de \SIrange{46}{198}{\nano\joule\per\byte}, selon le
+compresseur et la borne. Le seuil baisse quand $n$ augmente, parce que le rapport
+de compression augmente. Il suppose une seule décompression par compression :
+lire $k$ fois une donnée compressée une seule fois amortit la compression sur
+$k$ lectures.
+
+Ce seuil est une borne basse de la difficulté. Il ne compte que l'énergie
+dynamique du processeur sur une machine. Le coût d'un transfert ou d'un stockage
+comprend aussi l'infrastructure (réseau, disques, refroidissement) et, sur
+l'ensemble du cycle de vie, la fabrication du matériel, qui domine souvent
+l'empreinte \autocite{cours-green}. Une donnée réduite d'un facteur 40 libère
+aussi de la capacité, ce qui peut retarder l'achat de matériel. La présente
+étude n'a mesuré ni le réseau ni les disques : $e^\star$ est le chiffre à
+comparer à de telles mesures, pas une conclusion en soi.
+
+\section{zfp ou SZ3 ?}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Synthèse de la comparaison zfp -- SZ3 sur le bloc \texttt{TS},
+  $n = 512$, $r = 10^{-4}$ (valeurs mesurées, chapitres~\ref{chap:compression}
+  et~\ref{chap:resultats}).}
+  \label{tab:synthese}
+  \small
+  \begin{tabular}{lcc}
+    \toprule
+    critère & zfp & SZ3 \\
+    \midrule
+    rapport de compression & 8,8 & 43,8 \\
+    erreur maximale / $\varepsilon$ & 0,30 & 1,00 \\
+    énergie compression + décompression (J) & 0,179 & 0,089 \\
+    débit de compression (Mo/s) & 226 & 389 \\
+    débit de décompression (Mo/s) & 398 & 585 \\
+    Gauss : $\|x - x^\star\|_\infty$ & $2{,}9\cdot10^{-7}$ & $1{,}4\cdot10^{-6}$ \\
+    Gauss : énergie d'une utilisation / brut & 1,43 & 1,19 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+À borne égale, SZ3 compresse cinq fois plus que zfp, pour deux fois moins
+d'énergie (tableau~\ref{tab:synthese}). Si le critère est la borne d'erreur
+\emph{garantie}, SZ3 est donc préférable sur ces données. zfp donne toutefois un
+résultat environ cinq fois plus précis, car il n'utilise qu'une partie de la
+borne. Les deux comparaisons ne se contredisent pas : elles reflètent deux
+façons d'exploiter la borne. Pour comparer à précision \emph{effective} égale, il
+faudrait choisir une borne plus large pour zfp. Les mesures n'ont pas été faites
+dans ce cadre, et cette comparaison reste à mener.
+
+Deux propriétés de zfp ne sont pas exploitées ici : l'accès aléatoire par blocs
+de $4\times4$, et l'arithmétique directement sur données compressées (tableaux
+compressés). Elles permettraient de ne décompresser que les blocs utiles, et
+changeraient le bilan. La version installée ne fournit pas ces tableaux compressés
+(\texttt{cfp}), ce qui a limité l'étude au schéma complet compression --
+décompression -- calcul.
+
+\section{Recommandations}
+
+\begin{enumerate}
+  \item \textbf{Ne pas compresser pour économiser de l'énergie de calcul.} Sur des
+        données en mémoire, la compression n'en fait pas baisser l'énergie : le
+        noyau coûte autant sur données décompressées.
+  \item \textbf{Optimiser d'abord le noyau.} L'ordre des boucles du produit fait
+        varier l'énergie par opération d'un facteur 2,2 entre $n = 64$ et
+        $n = 512$, davantage que toute la compression à $n = 512$. Une version
+        par blocs ou une bibliothèque optimisée (BLAS) réduirait l'énergie
+        beaucoup plus que le choix du compresseur.
+  \item \textbf{Réserver la compression aux données qui circulent ou sont
+        stockées,} et compresser des blocs assez grands : le coût relatif du
+        codec décroît en $1/n$ et le rapport de compression augmente avec $n$.
+        Comparer $e^\star$~\eqref{eq:seuil} au coût réel du transfert ou du
+        stockage visé.
+  \item \textbf{Choisir la borne la plus large que l'application tolère.} Avec
+        zfp, l'énergie du codec augmente nettement quand la borne se resserre ;
+        avec SZ3, beaucoup moins. Pour SZ3, une borne large améliore surtout le
+        rapport de compression, qui atteint 792 à $r = 10^{-2}$.
+  \item \textbf{Vérifier le conditionnement avant de compresser l'entrée d'un
+        solveur.} La borne sur les données ne garantit rien sur la solution :
+        l'erreur est multipliée par $\kappa(A)$.
+  \item \textbf{À borne garantie égale, préférer SZ3} sur des champs lisses comme
+        \texttt{TS} (plus compact et moins coûteux). \textbf{Préférer zfp} quand
+        une erreur effective bien inférieure à la borne est utile, ou quand l'accès
+        aléatoire ou le calcul sur données compressées sont nécessaires.
+  \item \textbf{Mesurer dans une fenêtre longue et entrelacer les
+        configurations.} Les opérations de moins d'une milliseconde ne sont
+        mesurables qu'en boucle. Les dérives et les perturbations de la machine
+        (une sur vingt mesures ici) ne se voient qu'en contrôlant chaque fenêtre.
+\end{enumerate}
+
+\section{Limites}
+
+\begin{itemize}
+  \item Une seule machine (portable, un cœur utilisé), un seul champ principal
+        (\texttt{TS}) et quatre tailles. Les grandeurs relatives sont plus
+        transposables que les valeurs absolues.
+  \item RAPL mesure le \emph{package} (cœurs, cache, contrôleur mémoire) : la
+        DRAM, le disque et le réseau ne sont pas mesurés. L'énergie nette
+        soustrait une puissance de repos estimée sur une seule ligne de base
+        (celle de fin, perturbée, a été écartée).
+  \item Le gouverneur et le turbo sont laissés à leur valeur par défaut. Les
+        mesures sont réalistes, mais dépendent de l'état de la machine : les
+        premiers et derniers passages consomment plus.
+  \item Les configurations à $r = 10^{-2}$ et $10^{-6}$ n'ont que 2 ou 3 runs ;
+        leur phase de calcul est celle mesurée à $10^{-4}$.
+  \item Les matrices de la campagne sont rendues bien conditionnées par
+        construction (section~\ref{sec:construction}). Sur les blocs bruts, la
+        qualité a été évaluée (tableau~\ref{tab:rawblock}), mais pas l'énergie.
+\end{itemize}

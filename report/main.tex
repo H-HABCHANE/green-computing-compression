@@ -1,0 +1,52 @@
+% main.tex -- Rapport du projet Green Computing (M2 CHPS)
+% Compilation : cd report && latexmk -pdf main.tex   (biber est appelé automatiquement)
+\documentclass[11pt,a4paper]{report}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[french]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[locale=FR]{siunitx}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{csquotes}
+\usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
+\addbibresource{references.bib}
+\usepackage{hyperref}
+\usepackage[nameinlink,french]{cleveref}
+
+\floatname{algorithm}{Algorithme}
+\renewcommand{\algorithmicrequire}{\textbf{Entrée :}}
+\renewcommand{\algorithmicensure}{\textbf{Sortie :}}
+\graphicspath{{figures/}}
+
+\title{Mesure de la consommation d'énergie d'algorithmes d'algèbre linéaire\\
+       sur matrices compressées (zfp, SZ) à l'aide de PowerJoular}
+\author{Projet Green Computing -- M2 CHPS}
+\date{\today}
+
+\begin{document}
+\maketitle
+\tableofcontents
+
+% Les chapitres sont ajoutés au fil des étapes du projet.
+\input{chapters/01_introduction}
+\input{chapters/02_contexte}
+\input{chapters/03_mesure}
+\input{chapters/04_algorithmes}
+\input{chapters/05_compression}
+\input{chapters/06_protocole}
+\input{chapters/07_implementation}
+\input{chapters/08_resultats}
+\input{chapters/09_discussion}
+\input{chapters/10_conclusion}
+
+\printbibliography[heading=bibintoc]
+\end{document}

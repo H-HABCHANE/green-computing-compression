@@ -1,0 +1,65 @@
+% Chapitre 7 -- Implémentation (rédigé progressivement)
+\chapter{Implémentation}
+\label{chap:implementation}
+
+\section{Organisation du code}
+
+Le code est écrit en C11 et compilé par GCC~15.2 avec les options
+\texttt{-O2 -std=c11 -Wall -Wextra -Wpedantic -Wshadow -Wconversion}.
+L'option \texttt{-ffast-math} est délibérément exclue : elle autorise le
+compilateur à réassocier les opérations flottantes, ce qui modifierait les
+erreurs numériques que l'on cherche précisément à mesurer. De même,
+\texttt{-march=native} n'est pas utilisée afin que les binaires restent
+reproductibles d'une machine à l'autre.
+
+Le code est découpé en modules indépendants :
+\texttt{matrix} (type \texttt{matrix\_t}, allocation alignée sur 64~octets,
+soit une ligne de cache), \texttt{multiplication}, \texttt{measurement}
+(horloge \texttt{CLOCK\_MONOTONIC}, insensible aux corrections NTP) et
+\texttt{validation} (métriques d'erreur). Les routines numériques renvoient un
+code d'erreur explicite (dimensions incompatibles, pointeur nul, recouvrement
+de la sortie et d'une entrée), jamais un résultat silencieusement faux.
+
+\section{Validation de la multiplication}
+\label{sec:valid-mult}
+
+La multiplication est validée par 52 tests unitaires (\texttt{tests/test\_matrix.c})
+portant sur des cas dont le résultat exact est connu : produit $2\times3$ par
+$3\times2$ calculé à la main, $IB = BI = B$, produit de matrices de uns
+($C = n\,\mathbf{1}$), et produits de matrices rectangulaires à coefficients
+entiers aléatoires dans $[-8,8]$. Dans ce dernier cas, toutes les sommes
+partielles sont des entiers inférieurs à $2^{53}$, donc calculées exactement :
+la triple boucle $(i,j,k)$ doit coïncider bit à bit avec une implémentation
+indépendante d'ordre $(i,k,j)$, ce qui est vérifié. Sur des données réelles,
+l'écart entre les deux ordres reste sous la borne~\eqref{eq:matmul-err}.
+Les tests passent également sous AddressSanitizer et UndefinedBehaviorSanitizer
+(aucun accès hors bornes, aucune fuite, aucun comportement indéfini).
+
+Une première mesure de temps (médiane sur 10~exécutions après un
+échauffement) confirme la croissance cubique : le temps passe de
+$0{,}42$~s à $n=512$ contre $0{,}051$~s à $n=256$, soit un rapport de $8{,}2$
+pour un rapport théorique de $2^3 = 8$. Le débit chute d'environ
+$1{,}2$~Gflop/s à $n=64$ à $0{,}65$~Gflop/s pour $n \ge 256$, ce qui traduit
+le passage d'un régime où $B$ tient dans le cache à un régime limité par la
+mémoire. Ces mesures, effectuées sur batterie avec le gouverneur
+\texttt{powersave}, montrent une variabilité d'un facteur deux à $n=64$
+entre deux campagnes : elles justifient les précautions du protocole
+énergétique (alimentation secteur, échauffement, répétitions).
+
+\section{Validation des solveurs}
+\label{sec:valid-solveurs}
+
+Le solveur de Gauss est validé par 62 tests (\texttt{tests/test\_gauss.c}) :
+système $3\times3$ résolu à la main, pivot initial nul (impossible sans
+échange de lignes), matrices de permutation (solution exacte attendue),
+détection des matrices singulières, nulles ou contenant un NaN, et protocole du
+sujet ($x^\star = \mathbf{1}$, $b = Ax^\star$) sur des matrices aléatoires de
+$n=1$ à $512$, pour lesquelles l'erreur inverse reste inférieure à
+$10\,n\,\varepsilon$.
+
+Le solveur de Cholesky est validé par 57 tests (\texttt{tests/test\_cholesky.c}) :
+factorisation exacte d'une matrice $3\times3$ à facteur entier connu,
+indifférence au contenu du triangle supérieur (y compris NaN), détection des
+matrices indéfinies, et protocole du sujet sur la construction~\eqref{eq:spd},
+où la solution coïncide avec celle de Gauss à $10^{-12}$ près. Tous ces tests
+passent également sous AddressSanitizer et UndefinedBehaviorSanitizer.

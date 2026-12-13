@@ -1,0 +1,214 @@
+% Chapitre 8 -- Résultats
+\chapter{Résultats}
+\label{chap:resultats}
+
+Tous les chiffres de ce chapitre proviennent de la campagne
+\texttt{campaign\_20261213-033753}, après le filtrage décrit à la
+section~\ref{sec:filtrage}. L'énergie est l'énergie nette (énergie du
+\emph{package} moins $P_\text{repos} \times$ durée) \emph{par itération}. Sauf
+mention contraire, la borne d'erreur vaut $r = 10^{-4}$, et la moyenne et
+l'écart-type portent sur 9 ou 10 runs. Le tableau~\ref{tab:energy} rassemble
+toutes les valeurs ; les figures en sont tirées par
+\texttt{scripts/make\_plots.py}.
+
+\section{Le calcul ne dépend pas de la méthode}
+
+La figure~\ref{fig:compute} montre l'énergie de la phase de calcul en fonction de
+$n$. Pour les trois noyaux, les courbes « brut », « zfp » et « SZ3 » se
+superposent : sur les 24 couples (noyau, $n$, méthode compressée), le rapport à
+l'énergie brute varie de \numrange{0,957}{1,031} (médiane \num{1,000}), et les
+écarts restent de l'ordre de l'écart-type entre runs. Ce résultat était attendu.
+Le noyau travaille sur des matrices denses en double précision, et une matrice
+décompressée a la même taille et la même structure que l'originale : la
+compression ne change ni le nombre d'opérations, ni les accès mémoire. Les
+valeurs elles-mêmes diffèrent, mais pas le travail.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{energy_compute_vs_n}
+  \caption{Énergie nette de la phase de calcul en fonction de $n$ (échelles
+  logarithmiques), $r = 10^{-4}$. Barres : écart-type sur les runs.}
+  \label{fig:compute}
+\end{figure}
+
+Entre $n = 64$ et $n = 512$, la pente en échelle log-log vaut 2,9 pour Gauss,
+3,1 pour Cholesky et 3,4 pour le produit. Elle est proche de 3, comme le coût
+en $O(n^3)$ ; l'écart du produit s'explique à la section suivante. À $n = 512$, une résolution par Cholesky coûte
+\SI{0,270}{\joule}, contre \SI{0,380}{\joule} pour Gauss, soit un rapport de 0,71.
+Le produit, lui, coûte \SI{2,60}{\joule}.
+
+\section{Énergie par opération flottante}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.55\textwidth]{energy_per_flop}
+  \caption{Énergie nette par opération flottante (phase de calcul, données brutes).}
+  \label{fig:perflop}
+\end{figure}
+
+La figure~\ref{fig:perflop} divise l'énergie de calcul par le nombre
+d'opérations de chaque noyau ($2n^3$, $\tfrac23 n^3$ et $\tfrac13 n^3$ au premier
+ordre). Pour $n = 64$, les trois noyaux coûtent la même chose, environ
+\SI{4,5}{\nano\joule} par opération : les données tiennent dans les caches et
+c'est le processeur qui travaille. Ensuite, leurs comportements divergent.
+\begin{itemize}
+  \item \textbf{Gauss} reste à \SI{4,2}{\nano\joule} par opération et monte à
+        \SI{3,5}{Gflop/s} à $n = 512$. Sa boucle interne parcourt les lignes de
+        façon contiguë.
+  \item \textbf{Le produit} passe de \SIrange{4,4}{9,7}{\nano\joule} par
+        opération, et de \SIrange{3,2}{1,4}{Gflop/s}. La version naïve $ijk$
+        parcourt $B$ par colonnes, avec un pas de $n$ doubles. Dès $n = 256$, $B$
+        (\SI{512}{\kibi\byte}) ne tient plus dans le cache L2 et chaque accès à
+        $B$ manque le cache.
+  \item \textbf{Cholesky} est entre les deux (\SI{6}{\nano\joule} par
+        opération pour $n \ge 256$). Sa boucle interne est un produit scalaire de
+        deux lignes, mais elle lit pour chaque élément une ligne déjà calculée
+        de $L$, plus loin dans la mémoire.
+\end{itemize}
+Sur secteur, le produit est environ 2,2 fois plus rapide que lors des
+premières mesures faites sur batterie (section~\ref{sec:valid-mult}), mais il
+chute dans les mêmes proportions quand $n$ augmente.
+La puissance moyenne du \emph{package} varie peu, de \SIrange{19}{22}{\watt}
+pendant le calcul. L'énergie suit donc surtout la durée : un code deux fois plus
+lent consomme environ deux fois plus. Au sein de ce projet, optimiser les accès
+mémoire est le levier qui fait le plus baisser l'énergie, avant même la
+compression.
+
+\section{Coût de la compression et de la décompression}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{energy_breakdown_relative}
+  \caption{Énergie d'une utilisation (compression + décompression + calcul),
+  rapportée à l'énergie du calcul sur données brutes ; $r = 10^{-4}$. Pour
+  chaque $n$, barre de gauche : zfp ; barre de droite : SZ3. La compression
+  et la décompression de Gauss et de Cholesky portent sur le même bloc
+  \texttt{TS} et sont mesurées une seule fois.}
+  \label{fig:breakdown}
+\end{figure}
+
+On considère maintenant une utilisation complète : compression des opérandes,
+décompression, puis calcul. La figure~\ref{fig:breakdown} rapporte son énergie à
+celle du calcul brut, et la figure~\ref{fig:total} en donne la valeur absolue.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{energy_total_vs_n}
+  \caption{Énergie nette d'une utilisation en fonction de $n$, $r = 10^{-4}$.
+  Brut : calcul seul ; zfp et SZ3 : compression + décompression + calcul
+  (écart-type obtenu en additionnant les variances des phases).}
+  \label{fig:total}
+\end{figure}
+
+\paragraph{La compression coûte toujours de l'énergie.} Aucune configuration ne
+descend sous l'énergie brute : la compression et la décompression s'ajoutent au
+calcul sans rien en retrancher.
+
+\paragraph{Son coût relatif baisse avec $n$.} Le codec traite $n^2$ valeurs, en
+$O(n^2)$, alors que le noyau en fait $O(n^3)$. Leur rapport décroît donc à peu
+près comme $1/n$. Pour Gauss avec SZ3, le surcoût passe de $+\SI{340}{\percent}$
+à $n = 64$ à $+\SI{127}{\percent}$ à $n = 128$, puis $+\SI{57}{\percent}$ et
+$+\SI{19}{\percent}$ à $n = 512$. Avec zfp, il passe de $+\SI{391}{\percent}$ à
+$+\SI{43}{\percent}$.
+
+\paragraph{Le noyau compte.} Plus le noyau calcule par donnée, mieux il amortit la
+compression. À $n = 512$ et avec SZ3, le surcoût vaut $+\SI{6}{\percent}$ pour
+le produit ($2n^3$ opérations sur deux opérandes), $+\SI{19}{\percent}$ pour Gauss
+et $+\SI{34}{\percent}$ pour Cholesky, qui fait deux fois moins d'opérations que
+Gauss sur le même bloc. À $n = 64$, Cholesky avec zfp coûte 8,6 fois l'énergie
+brute.
+
+\paragraph{La compression coûte plus que la décompression.} Pour SZ3, la
+décompression coûte de \SIrange{14}{24}{\percent} de la compression pour
+$n \le 128$, et de \SIrange{39}{67}{\percent} pour $n \ge 256$. Pour zfp, elle en
+coûte de \SIrange{42}{68}{\percent} (toutes bornes confondues). Un bloc compressé une fois et décompressé plusieurs
+fois amortit mieux son coût que ne le laisse voir la figure~\ref{fig:breakdown}.
+
+\section{zfp et SZ3}
+
+À $r = 10^{-4}$, SZ3 décompresse avec moins d'énergie que zfp dans toutes les
+configurations. Il compresse aussi avec moins d'énergie dès $n = 128$ ; à
+$n = 64$, sa compression coûte environ \SI{20}{\percent} de plus que celle de
+zfp, mais la somme compression + décompression reste en faveur de SZ3. Pour le bloc
+\texttt{TS} de taille 512, la compression puis la décompression coûtent
+\SI{0,089}{\joule} avec SZ3 et \SI{0,179}{\joule} avec zfp, soit deux fois plus.
+En même temps, SZ3 compresse 5 fois plus : rapport 43,8 contre 8,8
+(tableau~\ref{tab:compression}).
+
+Ce double avantage tient à la façon dont chaque compresseur exploite la borne
+(chapitre~\ref{chap:compression}). SZ3 consomme la borne presque entièrement :
+son erreur maximale vaut $0{,}9999\,\varepsilon$. zfp, en mode précision fixe,
+garantit la borne avec une marge, et son erreur reste à \SI{30}{\percent} de
+$\varepsilon$ au plus. Il code donc plus de bits que nécessaire, ce qui
+consomme de l'énergie sans être exigé par l'utilisateur. En contrepartie, à borne
+égale, zfp donne une solution plus précise
+(tableau~\ref{tab:quality512}).
+
+Le débit mesuré le confirme. Pour le bloc \texttt{TS} de taille 512 à
+$r = 10^{-4}$, SZ3 compresse à \SI{389}{\mega\byte\per\second} et décompresse à
+\SI{585}{\mega\byte\per\second}, contre \SI{226}{\mega\byte\per\second} et
+\SI{398}{\mega\byte\per\second} pour zfp (débits en données d'origine).
+
+\section{Compromis énergie -- précision}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{tradeoff_n512}
+  \caption{Compromis à $n = 512$ : énergie d'une utilisation rapportée au
+  calcul brut, en fonction de l'erreur sur le résultat, pour
+  $r \in \{10^{-2}, 10^{-4}, 10^{-6}\}$ (3 runs pour $10^{-2}$ et $10^{-6}$).
+  Le calcul est mesuré à $r = 10^{-4}$ et réutilisé pour les autres bornes, car
+  son code ne dépend pas de la borne.}
+  \label{fig:tradeoff}
+\end{figure}
+
+La figure~\ref{fig:tradeoff} place chaque borne dans le plan (erreur sur le
+résultat, énergie). Resserrer la borne augmente l'énergie, car il y a plus de
+bits à coder. L'effet est fort pour zfp : pour Gauss, l'énergie relative passe de
+1,31 à $r = 10^{-2}$ à 1,60 à $r = 10^{-6}$. Il est faible pour SZ3 : de 1,16 à
+1,22 dans les mêmes conditions. Sur tout l'intervalle, SZ3 est le moins coûteux
+en énergie, et zfp le plus précis. À $r = 10^{-6}$, zfp donne même pour Gauss une
+solution aussi précise que sur données brutes ($7\cdot10^{-15}$), mais il coûte
+alors \SI{60}{\percent} de plus que le calcul brut, et son rapport de
+compression n'est plus que de 4,6.
+
+\section{Variabilité des mesures}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{energy_hist_n512}
+  \caption{Distribution de l'énergie nette par itération sur les runs, phase de
+  calcul, $n = 512$, $r = 10^{-4}$. Trait vertical : moyenne.}
+  \label{fig:hist}
+\end{figure}
+
+Pour les configurations principales avec $n \ge 256$, le coefficient de variation de
+l'énergie nette est de \SIrange{3}{10}{\percent}. Il monte à
+\SIrange{13}{16}{\percent} pour $n = 64$ (et pour le produit à $n = 128$). Dans ce cas, une itération dure
+\SIrange{30}{200}{\micro\second} et consomme moins d'un millijoule : de petites
+variations de la puissance du reste du \emph{package} pèsent alors davantage.
+La figure~\ref{fig:hist} montre que les distributions à $n = 512$ sont
+asymétriques : la plupart des runs sont groupés à \SI{3}{\percent} près, et un ou
+deux runs consomment davantage. Ce sont, pour les trois noyaux, le run~1
+(\SIrange{4}{9}{\percent} au-dessus de la médiane) et le run~10
+(\SIrange{13}{21}{\percent}), c'est-à-dire le premier et le dernier passage de la
+campagne. Leur cause n'a pas été identifiée : l'activité étrangère y est normale.
+Comme chaque passage mesure toutes les méthodes l'une après l'autre, cet effet
+touche brut, zfp et SZ3 de la même façon et ne biaise pas leur comparaison. C'est
+précisément pour cela que la boucle extérieure porte sur les runs.
+
+L'attribution de PowerJoular au processus ($E_\text{proc}$) vaut en moyenne
+1,49 fois l'énergie nette (de \numrange{1,37}{1,71}). Elle impute en effet au
+processus une part de la puissance de repos, proportionnelle à son
+utilisation du CPU. Les conclusions comparatives (rapports entre méthodes) sont
+les mêmes avec l'une ou l'autre grandeur, car le rapport entre les deux varie peu
+d'une configuration à l'autre.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Énergie nette par itération (moyenne $\pm$ écart-type sur les runs) de
+  chaque phase, et durée totale d'une utilisation ; $r = 10^{-4}$. Les phases
+  de compression et de décompression de Gauss et de Cholesky sont identiques.}
+  \label{tab:energy}
+  \resizebox{\textwidth}{!}{\input{tables/energy_summary}}
+\end{table}

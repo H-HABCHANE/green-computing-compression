@@ -1,0 +1,46 @@
+% Chapitre 1 -- Introduction
+\chapter{Introduction}
+\label{chap:intro}
+
+Les simulations scientifiques produisent des volumes de données qui dépassent
+souvent ce que la mémoire, le réseau ou les systèmes de fichiers peuvent absorber.
+Les compresseurs \emph{avec perte à erreur bornée}, comme zfp et SZ, réduisent ces
+volumes d'un ou deux ordres de grandeur en garantissant que chaque valeur
+reconstruite reste à une distance connue de la valeur d'origine
+\autocite{cours-cappello}. Ils sont présentés comme un moyen de réduire
+l'empreinte mémoire et les entrées-sorties, et donc, indirectement, le coût
+énergétique du stockage et des transferts.
+
+Compresser et décompresser a toutefois un coût de calcul, et les données
+reconstruites diffèrent des données d'origine. Ce projet mesure ce compromis
+sur trois noyaux d'algèbre linéaire dense, de complexité cubique : le produit
+de matrices, la résolution d'un système par élimination de Gauss avec pivot
+partiel, et la résolution par factorisation de Cholesky. Ces noyaux sont appliqués
+à des blocs $n\times n$ ($n = 64$ à $512$) extraits du jeu de données climatiques
+CESM-ATM de SDRBench, soit tels quels, soit après compression et décompression par
+zfp ou par SZ3. L'énergie consommée est mesurée par PowerJoular, à partir des
+compteurs RAPL du processeur.
+
+Pour chaque méthode (brut, zfp, SZ3) et chaque taille, on cherche à répondre à
+trois questions :
+\begin{enumerate}
+  \item Combien d'énergie coûtent la compression, la décompression et le calcul,
+        mesurés séparément et répétés pour estimer leur variabilité ?
+  \item Quelle dégradation numérique la compression introduit-elle dans le
+        résultat de chaque noyau, et comment dépend-elle de la borne d'erreur et du
+        conditionnement ?
+  \item Dans quelles conditions l'usage de zfp ou de SZ3 dans une chaîne de calcul
+        est-il justifié du point de vue énergétique ?
+\end{enumerate}
+
+Le chapitre~\ref{chap:contexte} situe le travail dans le contexte du
+\emph{Green Computing} et le chapitre~\ref{chap:mesure} présente la mesure de
+l'énergie. Les chapitres~\ref{chap:algorithmes} et~\ref{chap:compression}
+décrivent les algorithmes et les compresseurs, le chapitre~\ref{chap:protocole}
+le protocole expérimental et le chapitre~\ref{chap:implementation}
+l'implémentation et sa validation. Les résultats et leur discussion suivent.
+
+Tout le code (C11), les scripts, la configuration et les données brutes de mesure
+sont livrés avec ce rapport. Chaque tableau et chaque figure sont générés par un
+script à partir des fichiers CSV produits par les expériences ; aucune valeur n'est
+saisie à la main.

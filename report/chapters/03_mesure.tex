@@ -1,0 +1,55 @@
+% Chapitre 3 -- Mesure de l'énergie
+\chapter{Mesure de la consommation d'énergie}
+\label{chap:mesure}
+
+\section{RAPL}
+
+Les processeurs Intel depuis Sandy Bridge exposent l'interface RAPL
+(\emph{Running Average Power Limit}). Ce sont des compteurs matériels
+d'énergie cumulée par domaine : le \emph{package} (tout le processeur), les cœurs,
+la mémoire DRAM selon les modèles, et le GPU intégré
+\autocite{cours-mesure}. Sur la machine de test, un Intel Core i5-10310U
+(Comet Lake, 4 cœurs et 8 threads), le domaine \texttt{package-0} est
+disponible. Sous Linux, la lecture de ces compteurs est réservée à
+l'administrateur, si bien que l'outil de mesure doit être lancé avec
+\texttt{sudo}. RAPL mesure le processeur seul : l'écran, le disque, la mémoire
+(hors domaine DRAM) et l'alimentation ne sont pas comptés.
+
+\section{PowerJoular}
+
+PowerJoular (version 1.1.1) lit RAPL une fois par seconde et écrit, à chaque
+échantillon, la puissance moyenne de la seconde écoulée
+\autocite{cours-mesure, noureddine-lab1}. Lancé avec \texttt{-p PID}, il produit
+deux fichiers :
+\begin{itemize}
+  \item \texttt{fichier.csv} : puissance de tout le processeur
+        (colonnes \texttt{Date}, \texttt{CPU Utilization}, \texttt{Total Power},
+        \texttt{CPU Power}, \texttt{GPU Power}) ;
+  \item \texttt{fichier.csv-PID.csv} : la part attribuée au processus
+        (\texttt{Date}, \texttt{CPU Utilization}, \texttt{CPU Power}).
+\end{itemize}
+L'option \texttt{-c} horodate les échantillons à la milliseconde.
+
+La puissance \enquote{du processus} n'est pas une mesure : c'est un
+\emph{modèle d'attribution}. PowerJoular répartit la puissance du
+\emph{package} au prorata de l'utilisation CPU du processus, si bien qu'un
+processus seul sur une machine au repos se voit attribuer une partie de la
+puissance de repos. On exploite donc les deux grandeurs :
+\begin{itemize}
+  \item l'énergie \emph{nette} $E_\text{net} = E_\text{package} - P_\text{repos}\,\Delta t$,
+        c'est-à-dire l'énergie au-dessus de la ligne de base de repos,
+        méthode du Lab~1 \autocite{noureddine-lab1} ;
+  \item l'énergie attribuée au processus par PowerJoular, $E_\text{proc}$,
+        donnée à titre de comparaison.
+\end{itemize}
+
+\section{Contraintes liées à l'échantillonnage}
+
+Avec un échantillon par seconde, on ne peut pas mesurer un appel isolé. Un produit
+$64\times64$ dure environ \SI{0,17}{\milli\second} et un Gauss $512\times512$
+environ \SI{25}{\milli\second}. On applique donc la méthode du Lab~2
+\autocite{noureddine-lab2} : chaque opération est répétée en boucle pendant une
+fenêtre d'au moins \SI{30}{\second}, dont on enregistre le début et la fin ; on
+marque une pause de \SI{10}{\second} entre deux mesures, et l'énergie d'une
+opération est l'énergie de la fenêtre divisée par le nombre d'itérations. Le
+chapitre~\ref{chap:protocole} précise ce protocole.

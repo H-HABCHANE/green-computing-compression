@@ -1,0 +1,44 @@
+% Chapitre 2 -- Contexte Green Computing
+\chapter{Contexte : le Green Computing}
+\label{chap:contexte}
+
+\section{Impacts environnementaux du numérique}
+
+Le numérique a des impacts environnementaux sur tout son cycle de vie :
+extraction des matières premières et fabrication des équipements, usage
+(consommation électrique des terminaux, des réseaux et des centres de données),
+puis fin de vie. Ces impacts s'évaluent par analyse de cycle de vie (ACV) et ne se
+réduisent pas aux émissions de gaz à effet de serre : épuisement des ressources
+abiotiques, consommation d'eau, pollutions \autocite{cours-green}.
+
+Ce projet ne porte que sur la phase d'\emph{usage}, et plus précisément sur
+l'énergie consommée par le processeur pendant un calcul. L'impact climatique de
+cette énergie dépend de l'intensité carbone de l'électricité : de l'ordre de
+\SI{80}{\gram} d'équivalent CO$_2$ par kWh en France, selon le support de cours
+\autocite{cours-green}, et bien davantage dans les pays où l'électricité est
+produite à partir de charbon ou de gaz. Cela fait de l'énergie une métrique
+pertinente pour comparer des logiciels sur une même machine.
+
+\section{Puissance et énergie}
+
+La puissance $P$ (en watts) est un débit d'énergie ; l'énergie $E$ (en joules,
+\SI{1}{\joule} = \SI{1}{\watt\second}, \SI{1}{\kilo\watt\hour} = \SI{3,6}{\mega\joule})
+est son intégrale dans le temps :
+\begin{equation}
+  E = \int_{t_0}^{t_1} P(t)\,\mathrm{d}t
+  \;\approx\; \sum_k P_k\,\Delta t_k .
+  \label{eq:energie}
+\end{equation}
+Un programme plus rapide mais plus gourmand en puissance peut donc consommer
+moins d'énergie qu'un programme lent et sobre. Comparer seulement des temps
+d'exécution, ou seulement des puissances, ne suffit pas \autocite{cours-mesure}.
+
+\section{Effet rebond}
+
+Un gain d'efficacité ne se traduit pas forcément par une baisse de consommation
+globale. En réduisant le coût d'un usage, il peut en augmenter le volume
+(\emph{effet rebond}) \autocite{cours-green}. Pour la compression, cela veut dire
+qu'en stockant moins par simulation, on peut être tenté de lancer davantage de
+simulations, ou de sauvegarder plus souvent. Les conclusions de ce rapport portent
+donc sur l'efficacité énergétique d'une opération, pas sur l'impact global d'une
+politique d'usage.

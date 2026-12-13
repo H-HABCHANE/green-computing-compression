@@ -1,0 +1,105 @@
+-- The C compiler identification is GNU 15.2.0
+-- The CXX compiler identification is GNU 15.2.0
+-- Detecting C compiler ABI info
+-- Detecting C compiler ABI info - done
+-- Check for working C compiler: /usr/bin/cc - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Found OpenMP_C: -fopenmp (found version "4.5")
+-- Found OpenMP_CXX: -fopenmp (found version "4.5")
+-- Found OpenMP: TRUE (found version "4.5")
+-- Target = sz3
+-- Target = sz3_customized_demo
+-- Target = sz3_smoke_test
+-- Configuring done (3.4s)
+-- Generating done (0.1s)
+-- Build files have been written to: /home/habchane/Downloads/green computing/third_party/SZ3/build
+[ 12%] Building CXX object tools/sz3/CMakeFiles/sz3_customized_demo.dir/sz3_customized_demo.cpp.o
+[ 25%] Building CXX object tools/sz3/CMakeFiles/sz3_smoke_test.dir/sz3_smoke_test.cpp.o
+[ 37%] Building CXX object tools/sz3/CMakeFiles/sz3.dir/sz3.cpp.o
+[ 50%] Building CXX object tools/sz3c/CMakeFiles/SZ3c.dir/src/sz3c.cpp.o
+[ 62%] Linking CXX executable sz3_smoke_test
+[ 62%] Built target sz3_smoke_test
+[ 75%] Linking CXX executable sz3_customized_demo
+[ 75%] Built target sz3_customized_demo
+[ 87%] Linking CXX shared library libSZ3c.so
+[ 87%] Built target SZ3c
+[100%] Linking CXX executable sz3
+[100%] Built target sz3
+-- Install configuration: "Release"
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/bin/sz3
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/bin/sz3_smoke_test
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/lib/libSZ3c.so.3.4.0
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/lib/libSZ3c.so.3.4
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/lib/libSZ3c.so
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3c
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3c/sz3c.h
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/lib/cmake/SZ3/SZ3c.cmake
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/lib/cmake/SZ3/SZ3c-release.cmake
+-- Up-to-date: /home/habchane/Downloads/green computing/third_party/install/include
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/api
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/api/impl
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/api/impl/SZAlgoLorenzoReg.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/api/impl/SZAlgoNopred.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/api/impl/SZImplOMP.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/api/impl/SZImpl.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/api/impl/SZAlgoBioMD.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/api/impl/SZDispatcher.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/api/impl/SZAlgoInterp.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/api/sz.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/def.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/quantizer
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/quantizer/LinearQuantizer.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/quantizer/Quantizer.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/compressor
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/compressor/specialized
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/compressor/specialized/SZExaaltCompressor.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/compressor/SZGenericCompressor.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/compressor/Compressor.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/deprecated
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/deprecated/HuffmanEncoderV1.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/lossless
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/lossless/Lossless.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/lossless/Lossless_zstd.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/lossless/Lossless_bypass.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/utils
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/utils/Config.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/utils/MemoryUtil.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/utils/KmeansUtil.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/utils/Statistic.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/utils/Sample.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/utils/FileUtil.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/utils/Extraction.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/utils/QuantOptimization.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/utils/BlockwiseIterator.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/utils/Iterator.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/utils/ByteUtil.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/utils/Timer.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/utils/Interpolators.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/encoder
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/encoder/BypassEncoder.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/encoder/Encoder.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/encoder/SegmentedEncoder.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/encoder/HuffmanEncoder.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/decomposition
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/decomposition/TimeSeriesDecomposition.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/decomposition/BlockwiseDecomposition.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/decomposition/NoPredictionDecomposition.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/decomposition/SZBioMDDecomposition.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/decomposition/Decomposition.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/decomposition/InterpolationDecomposition.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/predictor
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/predictor/Predictor.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/predictor/RegressionPredictor.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/predictor/ComposedPredictor.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/predictor/LorenzoPredictor.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/include/SZ3/version.hpp
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/lib/cmake/SZ3/SZ3Targets.cmake
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/lib/cmake/SZ3/SZ3Config.cmake
+-- Installing: /home/habchane/Downloads/green computing/third_party/install/lib/cmake/SZ3/SZ3ConfigVersion.cmake

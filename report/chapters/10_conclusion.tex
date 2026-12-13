@@ -1,0 +1,37 @@
+% Chapitre 10 -- Conclusion
+\chapter{Conclusion}
+\label{chap:conclusion}
+
+Ce projet a mesuré, avec PowerJoular et les compteurs RAPL, l'énergie de trois
+noyaux d'algèbre linéaire dense (produit, Gauss avec pivot partiel, Cholesky)
+appliqués à des blocs de données climatiques de SDRBench, bruts ou compressés par
+zfp et SZ3. La campagne complète compte 872 mesures de \SI{30}{\second}, dont 832
+ont été retenues après des contrôles automatiques de couverture, d'activité
+étrangère et d'état du processeur. Le code, les scripts, la configuration, les
+traces brutes de PowerJoular et les scripts d'analyse permettent de refaire
+chaque chiffre de ce rapport.
+
+On retient trois résultats.
+\begin{enumerate}
+  \item La compression ne change pas l'énergie du calcul : un noyau dense coûte
+        autant sur données décompressées que sur données brutes. Le codec
+        s'ajoute donc toujours, et son coût relatif décroît avec la taille des
+        blocs, de plusieurs fois le calcul à $n = 64$ à
+        \SIrange{6}{34}{\percent} à $n = 512$ avec SZ3.
+  \item À borne d'erreur égale, SZ3 compresse cinq fois plus que zfp sur ces
+        données, pour deux fois moins d'énergie. zfp, plus conservateur, donne
+        un résultat plus précis. Le conditionnement du problème décide de la
+        qualité de la solution bien plus que le choix du compresseur.
+  \item L'énergie suit surtout la durée, la puissance variant peu. L'organisation
+        des accès mémoire du noyau pèse davantage que la compression :
+        l'énergie par opération du produit naïf double quand ses données
+        sortent du cache.
+\end{enumerate}
+
+La compression avec perte se justifie donc énergétiquement par les octets
+qu'elle évite de déplacer ou de stocker, et non par le calcul. Le seuil
+$e^\star$, de \SIrange{34}{198}{\nano\joule\per\byte} selon la configuration
+mesurée, donne le critère à comparer au coût de ces déplacements. Trois suites
+naturelles se dégagent : mesurer ce coût (réseau, disque, DRAM) pour conclure ;
+comparer zfp et SZ3 à précision effective égale ; et exploiter le calcul sur
+données compressées de zfp, qui éviterait la décompression complète.

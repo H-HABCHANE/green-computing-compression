@@ -1,0 +1,137 @@
+% Chapitre 6 -- Protocole expérimental
+\chapter{Protocole expérimental}
+\label{chap:protocole}
+
+\section{Plateforme}
+
+Les mesures sont faites sur un ordinateur portable Lenovo ThinkPad T14 Gen~1 (Intel
+Core i5-10310U, 4 cœurs et 8 threads, de \SIrange{0,4}{4,4}{\giga\hertz}, 14~Gio de
+mémoire), sous Ubuntu 26.04 (noyau Linux~7.0), avec GCC~15.2 en \texttt{-O2}. La
+machine est \textbf{branchée sur secteur}, ce que le script vérifie avant de
+démarrer. Le gouverneur de fréquence (\texttt{powersave}, piloté par
+\texttt{intel\_pstate}) et le turbo (actif) sont laissés dans leur réglage par
+défaut et consignés dans \texttt{env.txt} : on mesure la machine telle qu'elle est
+utilisée. Pendant les campagnes, la machine n'est pas utilisée ; elle n'est
+cependant pas isolée (services du système), ce que l'analyse contrôle
+(section~\ref{sec:filtrage}). Tous
+les noyaux sont séquentiels et occupent un seul cœur.
+
+\section{Unité de mesure : une phase dans une fenêtre}
+
+Le programme \texttt{gcbench} traite une configuration (noyau, méthode, $n$,
+borne $r$) et mesure une \emph{phase} :
+\begin{description}
+  \item[compression] des blocs opérandes (zfp, SZ3) ;
+  \item[décompression] dans des matrices déjà allouées ;
+  \item[calcul] construction de la matrice de test à partir du bloc
+        (décompressé ou non), puis le noyau. Le code est le même pour les trois
+        méthodes.
+\end{description}
+Avant la fenêtre, sans mesure, le programme lit les blocs, alloue la mémoire,
+calcule les métriques de qualité et fait une itération d'échauffement. Il affiche
+alors \texttt{READY <pid>} et attend un signal sur son entrée standard. Le script
+lance \texttt{powerjoular -c -p <pid>}, attend \SI{2}{\second} pour que les
+premiers échantillons soient pris, puis libère le programme. Celui-ci répète la
+phase jusqu'à ce que \SI{30}{\second} soient écoulés, et note le nombre
+d'itérations ainsi que les instants de début et de fin de la fenêtre (horloge
+système). Il reste ensuite \SI{2}{\second} au repos avant de se terminer (voir
+section~\ref{sec:pilote}).
+
+\section{Calcul de l'énergie}
+
+L'échantillon $k$ de PowerJoular, horodaté $t_k$, donne la puissance moyenne
+$P_k$ sur l'intervalle $]t_{k-1}, t_k]$. L'énergie dans la fenêtre
+$[t_0, t_1]$ s'obtient en limitant~\eqref{eq:energie} exactement à la fenêtre :
+\begin{equation}
+  E_{[t_0,t_1]} = \sum_k P_k \,\bigl|\, ]t_{k-1}, t_k] \cap [t_0, t_1] \,\bigr| ,
+\end{equation}
+puis on divise par le nombre d'itérations. Le script d'analyse
+(\texttt{scripts/analyze\_energy.py}) vérifie pour chaque mesure que la fenêtre
+est couverte par des échantillons valides à au moins \SI{98}{\percent}, et signale
+toute mesure qui ne l'est pas. La puissance de repos $P_\text{repos}$ est
+mesurée par deux lignes de base de \SI{60}{\second}, au début et à la fin de la
+campagne \autocite{noureddine-lab1} ; une ligne de base n'est retenue que si
+l'utilisation moyenne du CPU y reste sous \SI{10}{\percent}.
+
+\section{Plan d'expérience}
+
+\begin{itemize}
+  \item $n \in \{64, 128, 256, 512\}$ ; blocs centrés du champ \texttt{TS}
+        (et \texttt{PSL} pour le second opérande du produit).
+  \item Phase calcul : trois noyaux $\times$ trois méthodes, à $r = 10^{-4}$.
+  \item Phases de compression et de décompression : elles ne dépendent que des
+        opérandes, pas du noyau. Gauss et Cholesky compressent le même bloc
+        \texttt{TS} ; on les mesure donc pour deux jeux d'opérandes, \texttt{TS}
+        (Gauss et Cholesky) et \texttt{TS}+\texttt{PSL} (produit), pour zfp et
+        SZ3, à $r = 10^{-4}$ (10 runs), $10^{-2}$ et $10^{-6}$ (3 runs).
+  \item 10 runs par configuration principale, soit 872 mesures de \SI{30}{\second},
+        séparées par des pauses de \SI{10}{\second}.
+  \item \emph{Ordre} : la boucle extérieure porte sur les runs. On mesure
+        toutes les configurations une fois, puis une deuxième fois, etc., si
+        bien qu'une dérive lente (température, état de la machine) se répartit
+        sur toutes les configurations au lieu de pénaliser une seule d'entre
+        elles.
+  \item La campagne reprend après une interruption (fichier \texttt{done.txt})
+        et n'écrase jamais de données : un répertoire horodaté par campagne,
+        contenant les traces brutes de PowerJoular.
+\end{itemize}
+
+L'énergie d'une utilisation d'un noyau avec compression est la somme des trois
+phases mesurées. Les phases étant mesurées indépendamment, l'écart-type de la
+somme est obtenu en additionnant les variances.
+
+\section{Validation de la chaîne de mesure : campagnes pilotes}
+\label{sec:pilote}
+
+Deux campagnes pilotes courtes (28 mesures de \SI{5}{\second}) ont précédé la
+campagne complète. La première a révélé un défaut : dans 26 mesures sur 28, la
+fenêtre n'était couverte qu'à \SI{80}{\percent} environ. En effet, PowerJoular
+en mode \texttt{-p} s'arrête dès que le processus surveillé disparaît, si bien que
+l'échantillon couvrant la dernière seconde de la fenêtre n'était jamais écrit.
+Les énergies étaient donc sous-estimées d'environ \SI{20}{\percent}. La correction
+consiste à garder le processus en vie, au repos, \SI{2}{\second} après la fenêtre ;
+les échantillons postérieurs à $t_1$ ne comptent qu'au prorata de leur
+recouvrement avec la fenêtre. Le second pilote couvre \SI{100}{\percent} de toutes
+les fenêtres. Il a aussi fait apparaître une valeur \texttt{NaN} écrite par
+PowerJoular pour la part du processus lorsque l'utilisation CPU est nulle, en
+dehors des fenêtres ; ces échantillons sont ignorés. Le premier pilote est
+conservé mais exclu de l'analyse.
+
+\section{Filtrage des mesures de la campagne complète}
+\label{sec:filtrage}
+
+La campagne complète (\texttt{results/measurements/campaign\_20261213-033753}) a
+duré \SI{11}{\hour} (de 3~h~38 à 14~h~38) et ses 872 mesures se sont terminées
+sans erreur. Toutes les fenêtres sont couvertes à \SI{100}{\percent}, pour le CPU
+comme pour le processus. Trois contrôles, automatiques et appliqués à toutes les
+mesures, ont cependant écarté certaines données (les fichiers bruts restent
+intacts et \texttt{energy\_summary\_all.csv} conserve le résumé sans filtrage).
+
+\paragraph{Ligne de base de repos.} La ligne de base de début donne
+\SI{7,37 \pm 1,10}{\watt} pour une utilisation CPU moyenne de \SI{4,3}{\percent}.
+Celle de fin donne \SI{12,2}{\watt} pour \SI{16,8}{\percent} d'utilisation, avec
+des pointes à \SI{25}{\watt} : la machine était de nouveau utilisée. Elle est
+écartée, et $P_\text{repos} = \SI{7,37}{\watt}$.
+
+\paragraph{Activité étrangère.} Pour chaque fenêtre, on calcule la part du CPU
+occupée par d'autres processus : utilisation totale moins utilisation du
+processus mesuré, toutes deux données par PowerJoular. Sa médiane est de
+\SI{0,8}{\percent} et son 95\textsuperscript{e} centile de \SI{3,1}{\percent}.
+Deux épisodes la portent au-delà de \SI{5}{\percent} : de 6~h~02 à 6~h~11 (13
+mesures, sans doute une tâche planifiée du système) et de 14~h~17 à 14~h~36 (26
+mesures, retour de l'utilisateur). Ces 39 mesures sont exclues : leur énergie
+nette dépasse en moyenne de \SI{68}{\percent} celle des autres runs de la même
+configuration, et leur durée par itération de \SI{21}{\percent}.
+
+\paragraph{État du processeur.} Une mesure (\texttt{matmul\_sz\_n512}, calcul,
+run~2) a une durée par itération supérieure de \SI{64}{\percent} à la médiane
+de sa configuration, pour une puissance du \emph{package} de \SI{11,5}{\watt}
+au lieu de \SI{21}{\watt}, stable sur toute la fenêtre. L'activité étrangère y
+est normale (\SI{1}{\percent}) : le processeur fonctionnait à une fréquence
+plafonnée. Le critère retenu exclut toute mesure dont la durée par itération
+s'écarte de plus de \SI{25}{\percent} de la médiane de sa configuration ; parmi
+les mesures restantes, l'écart au 99\textsuperscript{e} centile est de
+\SI{6}{\percent}, et seule celle-ci dépasse le seuil.
+
+Au total, 40 mesures sur 872 sont exclues. Chaque configuration principale garde
+9 ou 10 runs, et chaque configuration secondaire 2 ou 3.

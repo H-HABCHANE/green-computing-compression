@@ -1,0 +1,140 @@
+% Chapitre 5 -- Compression avec perte : zfp et SZ3 (étapes 8 à 10)
+\chapter{Compression avec perte : zfp et SZ}
+\label{chap:compression}
+
+\section{Données : SDRBench CESM-ATM}
+
+Les matrices sont extraites du jeu CESM-ATM de SDRBench
+\autocite{zhao2020sdrbench} : 79 champs 2D de $1800\times3600$ valeurs float32
+(simulation climatique de l'atmosphère, modèle CESM). La provenance exacte
+(URL, taille et empreinte SHA-256 de l'archive, date de téléchargement) est
+consignée dans \texttt{data/PROVENANCE.md}. On extrait les blocs $n\times n$
+\emph{centrés} dans le champ ($n = 64, 128, 256, 512$), convertis exactement en
+double précision. Le champ principal est la température de surface
+\texttt{TS} ; le produit matriciel utilise un second opérande, la pression au
+niveau de la mer \texttt{PSL}, de même position. Le lecteur vérifie la taille du
+fichier et rejette les valeurs non finies ou de remplissage ($\ge 10^{30}$).
+
+\section{Les deux compresseurs}
+
+\paragraph{zfp} \autocite{lindstrom2014zfp} découpe le champ en blocs de
+$4\times4$ valeurs, les ramène à une représentation en virgule fixe à exposant
+commun, applique une transformée orthogonale décorrélante puis code les
+coefficients par plans de bits. On utilise la bibliothèque système (version
+1.0.1) et exactement les appels du TD : \texttt{zfp\_field\_2d},
+\texttt{zfp\_stream\_set\_accuracy}, \texttt{zfp\_stream\_maximum\_size},
+\texttt{zfp\_compress} et \texttt{zfp\_decompress}, en mode \emph{précision
+fixe} (\emph{fixed accuracy}).
+
+\paragraph{SZ3} \autocite{liang2023sz3} est un compresseur à prédiction : chaque
+valeur est prédite à partir de ses voisines déjà reconstruites (prédicteur de
+Lorenzo ou interpolation), l'erreur de prédiction est quantifiée uniformément
+avec un pas $2\varepsilon$, puis codée (Huffman et zstd). SZ ne figure pas dans
+les supports du cours au-delà de ce principe ; la version 3.4.0 a été compilée
+localement (\texttt{third\_party/}) et utilisée par son API C
+(\texttt{SZ\_compress\_args} en mode \texttt{ABS}, \texttt{SZ\_decompress}).
+
+\section{Stratégie et paramètres}
+
+\paragraph{Compression et décompression complètes par bloc.} Les API de flux de
+zfp et de SZ3 ne permettent aucun calcul dans le domaine compressé. Seuls les
+tableaux compressés C++ de zfp offrent un accès aléatoire, avec décompression à
+la volée de blocs $4\times4$ mis en cache ; il s'agit toujours d'une
+décompression, pas d'arithmétique sur les données compressées, l'interface C
+correspondante (\texttt{cfp}) est absente de la version installée, et SZ3 n'a
+pas d'équivalent. On retient donc, pour les deux compresseurs et de façon
+identique, le schéma
+\[
+  B \xrightarrow{\text{compression}} \text{flux} \xrightarrow{\text{décompression}}
+  \widetilde{B} \xrightarrow{\text{construction + noyau}} \text{résultat},
+\]
+dont les trois phases sont mesurées séparément.
+
+\paragraph{Borne d'erreur.} Les deux compresseurs reçoivent la même borne
+\emph{absolue}
+\begin{equation}
+  \varepsilon = r\,\bigl(\max B - \min B\bigr), \qquad r \in \{10^{-2}, 10^{-4}, 10^{-6}\},
+\end{equation}
+calculée pour chaque bloc (et chaque opérande du produit). Le contrat
+$|b_{ij} - \tilde b_{ij}| \le \varepsilon$ est commun à la \emph{tolérance} de zfp
+et au mode \texttt{ABS} de SZ3, ce qui rend la comparaison équitable ; exprimer
+$\varepsilon$ relativement à l'étendue du bloc rend les résultats comparables
+d'un champ à l'autre (convention de SDRBench). Les trois valeurs de $r$
+couvrent une compression agressive, intermédiaire et quasi sans perte pour
+des données float32 (précision relative $\approx 6\times10^{-8}$).
+
+\paragraph{Gestion mémoire.} Avec zfp, le tampon de sortie est alloué une seule
+fois et la décompression écrit directement dans la matrice destination. L'API C
+de SZ3 alloue un nouveau tampon à chaque appel ; la décompression impose donc
+en plus une copie de $n^2$ valeurs. Ce coût fait partie de ce que l'on mesure,
+puisqu'un utilisateur de l'API ne peut pas l'éviter.
+
+\section{Validation et qualité numérique}
+
+Le module de compression est validé par 205 tests
+(\texttt{tests/test\_codec.c}) : relecture indépendante des valeurs du fichier,
+respect de la borne pour les deux compresseurs et les trois valeurs de $r$
+sur des données synthétiques de taille non multiple de 4 et sur les blocs réels
+de $n=64$ à $512$, déterminisme (deux compressions successives donnent un flux
+et une reconstruction identiques au bit près), et détection des erreurs
+d'utilisation. Les tests passent sous AddressSanitizer (y compris sans fuite).
+
+Les tableaux~\ref{tab:compression} à~\ref{tab:rawblock} sont produits
+automatiquement (\texttt{scripts/run\_quality.sh} puis
+\texttt{scripts/make\_quality\_tables.py}) ; ces mesures sont déterministes.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Compression du bloc \texttt{TS} : taux de compression (octets double
+  précision / octets compressés) et erreur maximale rapportée à la borne
+  $\varepsilon$.}
+  \label{tab:compression}
+  \small
+  \input{tables/compression}
+\end{table}
+
+La borne est respectée dans les 100 configurations compressées.
+Les deux compresseurs l'utilisent toutefois très différemment. SZ3
+\enquote{consomme} toute l'erreur permise (erreur maximale $\approx \varepsilon$),
+conséquence directe de la quantification de pas $2\varepsilon$, alors que zfp
+n'en utilise au plus que 6 à 31\,\% selon $r$ : son mode précision fixe garantit la borne
+par excès. À borne égale, SZ3 compresse donc nettement plus (jusqu'à un facteur 47 à
+$r=10^{-2}$, $n=512$), mais en dégradant davantage les données. Le taux
+augmente avec $n$ pour les deux compresseurs : un bloc plus grand contient
+plus de redondance spatiale, et le coût fixe de l'en-tête est mieux amorti.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Effet de la compression sur les trois noyaux, $n = 512$ (matrices de
+  la section~\ref{sec:construction}).}
+  \label{tab:quality512}
+  \small
+  \input{tables/quality_n512}
+\end{table}
+
+Sur les matrices bien conditionnées utilisées pour la campagne énergétique
+(tableau~\ref{tab:quality512}), l'erreur sur le résultat reste du même ordre que
+l'erreur relative introduite sur les données, conformément
+à~\eqref{eq:matmul-err} et~\eqref{eq:cond} avec $\kappa \approx 2$. L'erreur
+inverse des solveurs reste de l'ordre de $10^{-15}$ dans tous les cas : les
+solveurs restent stables, et l'écart à $x^\star$ vient uniquement de la
+perturbation des données.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Gauss sur les blocs \emph{bruts} ($\kappa \approx 10^{10}$--$10^{12}$) :
+  $\|x - x^\star\|_\infty$ ; \textit{sing.} : pivot négligeable détecté, la
+  matrice décompressée est numériquement singulière.}
+  \label{tab:rawblock}
+  \small
+  \input{tables/rawblock}
+\end{table}
+
+Le tableau~\ref{tab:rawblock} illustre le rôle du conditionnement. Sur les
+blocs bruts, toute compression autre que la plus fine détruit la solution
+(erreur de 1 à 700 pour une solution de composantes égales à 1) ou rend la
+matrice numériquement singulière. Seul zfp à $r = 10^{-6}$ préserve la
+solution, parce que son erreur effective reste bien inférieure à $\varepsilon$.
+\emph{Avant} de compresser des données destinées à un solveur, il faut donc
+connaître le conditionnement du système, et pas seulement la borne d'erreur
+sur les données.
