@@ -152,3 +152,10 @@ Conforme à celle du prompt, avec `third_party/` (SZ3 compilé localement), un `
 - Résultats clés : énergie du calcul identique brut/zfp/SZ3 (rapport 0,96–1,03) ; surcoût du codec ∝ 1/n (Gauss SZ3 : +340 % à n=64,
   +19 % à n=512) ; SZ3 : 2× moins d'énergie et 5× plus compact que zfp à r=1e-4, mais zfp 5× plus précis ; produit naïf ijk
   4,4 → 9,7 nJ/flop (sortie du cache) ; e* = 34–198 nJ/octet économisé.
+- **Produit optimisé** (commit 4f90684) : `matmul_ikj` et `matmul_tiled` (T = 64), campagne
+  `results/measurements/campaign_20261213-151445` (120 runs, 21 exclus), `scripts/make_plots_optim.py`, section `sec:optim`
+  du ch. 8 : à n = 512, ikj consomme 3,2× moins d'énergie que le produit naïf, la version par blocs 1,8× moins.
+- **Objectif 5 complété** (commit 403fe98) : figure `time_quality_vs_n` (`make_plots.py`, sans nouvelle mesure), section
+  `sec:temps-qualite` du ch. 8 : temps d'une utilisation et erreur sur le résultat en fonction de n (r = 1e-4).
+  Gauss : temps ×4,4 (SZ3) / ×5,3 (zfp) à n = 64, ×1,36 / ×1,58 à n = 512 ; zfp 3 à 8× plus précis que SZ3. Rapport : 32 pages.
+- **État** : toutes les consignes de `projet.pdf` sont couvertes. Reste à faire par l'utilisateur : push GitHub, dépôt Moodle.
