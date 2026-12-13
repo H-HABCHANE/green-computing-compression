@@ -20,6 +20,8 @@
 \usepackage[backend=biber,style=numeric,sorting=none]{biblatex}
 \addbibresource{references.bib}
 \usepackage{hyperref}
+\hypersetup{pdftitle={Projet Green Computing : mesure de la consommation d'énergie à l'aide de PowerJoular},
+            pdfauthor={Hicham Habchane}}
 \usepackage[nameinlink,french]{cleveref}
 
 \floatname{algorithm}{Algorithme}
@@ -27,14 +29,56 @@
 \renewcommand{\algorithmicensure}{\textbf{Sortie :}}
 \graphicspath{{figures/}}
 
-\title{Mesure de la consommation d'énergie\\
-       d'algorithmes d'algèbre linéaire sur matrices compressées\\
-       (zfp, SZ) à l'aide de PowerJoular}
-\author{Hicham Habchane\\[0.5em] Projet Green Computing -- M2 CHPS}
-\date{13 décembre 2026}
+% Encadrant : laisser vide pour masquer le bloc "Encadré par".
+\newcommand{\encadrant}{}
 
 \begin{document}
-\maketitle
+\begin{titlepage}
+  \sffamily
+  \includegraphics[height=1.5cm]{logo_upvd_see}
+
+  \vspace*{2.5cm}
+  \begin{center}
+    {\Huge\bfseries Master 2 CHPS\par}
+    \vspace{0.4cm}
+    {\large Calcul haute performance et simulation\par}
+    \vspace{0.15cm}
+    {\normalsize Université de Perpignan Via Domitia\par}
+
+    \vspace{2cm}
+    {\Large\bfseries Green Computing\par}
+    \vspace{0.15cm}
+    {\normalsize Année universitaire 2026--2027, semestre 1\par}
+
+    \vspace{1.8cm}
+    \rule{\linewidth}{1pt}\\[0.4cm]
+    {\huge\bfseries Rapport de projet\par}
+    \vspace{0.4cm}
+    {\large\itshape Mesure de la consommation d'énergie à l'aide de PowerJoular\par}
+    \vspace{0.15cm}
+    {\normalsize Produit de matrices, Gauss et Cholesky sur matrices compressées (zfp, SZ3)\par}
+    \vspace{0.2cm}
+    \rule{\linewidth}{1pt}
+  \end{center}
+
+  \vspace{2.2cm}
+  \noindent
+  \begin{minipage}[t]{0.48\textwidth}
+    {\itshape Réalisé par :}\\
+    {\bfseries Hicham HABCHANE}
+  \end{minipage}\hfill
+  \begin{minipage}[t]{0.48\textwidth}\raggedleft
+    \ifx\encadrant\empty\else
+      {\itshape Encadré par :}\\
+      {\bfseries\encadrant}
+    \fi
+  \end{minipage}
+
+  \vfill
+  \begin{center}
+    {\bfseries 13 décembre 2026}
+  \end{center}
+\end{titlepage}
 \tableofcontents
 
 % Les chapitres sont ajoutés au fil des étapes du projet.
